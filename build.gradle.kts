@@ -1,6 +1,4 @@
 plugins {
-  alias(libs.plugins.firebase.crashlytics) apply false
-  alias(libs.plugins.firebase.performance) apply false
   alias(libs.plugins.kotlin.multiplatform) apply false
   alias(libs.plugins.android.application) apply false
   alias(libs.plugins.jetbrains.compose) apply false
@@ -11,7 +9,6 @@ plugins {
   alias(libs.plugins.buildkonfig) apply false
   alias(libs.plugins.sqldelight) apply false
   alias(libs.plugins.detekt) apply false
-  alias(libs.plugins.gms) apply false
   alias(libs.plugins.kotlin.android) apply false
 }
 

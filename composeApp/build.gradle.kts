@@ -3,8 +3,6 @@ import io.gitlab.arturbosch.detekt.Detekt
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
-  alias(libs.plugins.firebase.performance)
-  alias(libs.plugins.firebase.crashlytics)
   alias(libs.plugins.kotlin.multiplatform)
   alias(libs.plugins.android.application)
   alias(libs.plugins.jetbrains.compose)
@@ -12,7 +10,6 @@ plugins {
   alias(libs.plugins.aboutlibraries)
   alias(libs.plugins.buildkonfig)
   alias(libs.plugins.detekt)
-  alias(libs.plugins.gms)
 }
 
 kotlin {
@@ -46,7 +43,6 @@ kotlin {
       // implementation(libs.koin.androidx.startup)
       implementation(libs.koin.androidx.workmanager)
 
-      implementation(libs.bundles.firebase)
     }
     commonMain.dependencies {
       implementation(project(":i18n"))
@@ -142,7 +138,6 @@ android {
 }
 
 dependencies {
-  implementation(platform(libs.firebase.bom))
   coreLibraryDesugaring(libs.desugar.jdk.libs)
   implementation(libs.detekt.gradle.plugin)
   detektPlugins(libs.detekt.formatter)

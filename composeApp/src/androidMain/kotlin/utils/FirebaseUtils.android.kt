@@ -1,11 +1,8 @@
 package utils
 
-import com.google.firebase.crashlytics.ktx.crashlytics
-import com.google.firebase.ktx.Firebase
-
+// Reporting is disabled in this copy: nothing is sent to any third party.
 actual object FirebaseUtils {
   actual fun reportException(throwable: Throwable) {
-    Firebase.crashlytics.recordException(throwable)
-    Firebase.crashlytics.sendUnsentReports()
+    throwable.printStackTrace()
   }
 }

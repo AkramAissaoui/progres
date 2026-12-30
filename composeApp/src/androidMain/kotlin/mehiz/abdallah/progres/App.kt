@@ -1,7 +1,6 @@
 package mehiz.abdallah.progres
 
 import android.app.Application
-import com.google.firebase.FirebaseApp
 import di.initKoin
 import mehiz.abdallah.progres.di.WorkersModule
 import org.koin.android.ext.koin.androidContext
@@ -28,7 +27,6 @@ class App : Application(), KoinComponent {
         WorkersModule,
       )
     }
-    FirebaseApp.initializeApp(applicationContext)
     Thread.setDefaultUncaughtExceptionHandler(GlobalExceptionHandler(applicationContext, CrashActivity::class.java))
   }
 }
