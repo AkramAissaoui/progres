@@ -199,4 +199,20 @@
   <string name="exams_grades_update_channel_name">Mises à jour des notes d'examens</string>
   <string name="exams_grades_update_channel_description">Notifications pour les nouvelles notes d'examens</string>
   <string name="new_exams_grades_notification_title">Nouvelles notes d'examens</string>
+  <string name="tab_home">Accueil</string>
+  <string name="tab_card">Ma carte</string>
+  <string name="tab_studies">Études</string>
+  <string name="ui_hello">Bonjour</string>
+  <string name="ui_next_class">Prochain cours</string>
+  <string name="ui_no_class">Plus de cours cette semaine</string>
+  <string name="ui_view_timetable">Voir emploi du temps</string>
+  <string name="ui_full_screen">Plein écran</string>
+  <string name="ui_flip_card">Touchez la carte pour la retourner</string>
+  <string name="ui_day_sunday">Dimanche</string>
+  <string name="ui_day_monday">Lundi</string>
+  <string name="ui_day_tuesday">Mardi</string>
+  <string name="ui_day_wednesday">Mercredi</string>
+  <string name="ui_day_thursday">Jeudi</string>
+  <string name="ui_day_friday">Vendredi</string>
+  <string name="ui_day_saturday">Samedi</string>
 </resources>

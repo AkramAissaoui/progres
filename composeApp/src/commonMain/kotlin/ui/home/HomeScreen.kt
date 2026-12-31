@@ -143,44 +143,22 @@ object HomeScreen : Screen {
         }
       }
     }
-    Scaffold(
-      topBar = {
-        TopAppBar(
-          title = { Text(stringResource(MR.strings.home_title)) },
-          actions = {
-            IconButton(onClick = { navigator.push(PreferencesScreen) }) {
-              Icon(Icons.Rounded.Settings, null)
-            }
-          },
-        )
-      },
-    ) { paddingValues ->
-      val data by screenModel.data.collectAsState()
-      val nextSchedule by screenModel.nextSchedule.collectAsState()
-      PullToRefreshBox(
-        isRefreshing = isRefreshing,
-        onRefresh = {
-          screenModel.screenModelScope.launch(Dispatchers.IO) {
-            try {
-              screenModel.refresh()
-            } catch (e: Exception) {
-              if (!e.isNetworkError) FirebaseUtils.reportException(e)
-              toasterState.show(errorToast(e.stackTraceToString()))
-            }
-            isRefreshing = false
+    MainTabs(
+      screenModel = screenModel,
+      isRefreshing = isRefreshing,
+      onRefresh = {
+        isRefreshing = true
+        screenModel.screenModelScope.launch(Dispatchers.IO) {
+          try {
+            screenModel.refresh()
+          } catch (e: Exception) {
+            if (!e.isNetworkError) FirebaseUtils.reportException(e)
+            toasterState.show(errorToast(e.message ?: e.toString()))
           }
-        },
-        modifier = Modifier
-          .padding(paddingValues)
-          .fillMaxSize(),
-      ) {
-        data.DisplayResult(
-          onLoading = { HomeScreenContent(null, null) },
-          onSuccess = { HomeScreenContent(it, nextSchedule) },
-          onError = { ErrorScreenContent(it) },
-        )
-      }
-    }
+          isRefreshing = false
+        }
+      },
+    )
   }
 
   @Composable

@@ -198,4 +198,20 @@
   <string name="exams_grades_update_channel_name">تحديثات درجات الامتحانات</string>
   <string name="exams_grades_update_channel_description">إشعارات لدرجات الامتحانات الجديدة</string>
   <string name="new_exams_grades_notification_title">درجات امتحانات جديدة</string>
+  <string name="tab_home">الرئيسية</string>
+  <string name="tab_card">بطاقتي</string>
+  <string name="tab_studies">الدراسة</string>
+  <string name="ui_hello">مرحبا</string>
+  <string name="ui_next_class">الحصة القادمة</string>
+  <string name="ui_no_class">لا توجد حصص أخرى هذا الأسبوع</string>
+  <string name="ui_view_timetable">عرض التوقيت</string>
+  <string name="ui_full_screen">ملء الشاشة</string>
+  <string name="ui_flip_card">المس البطاقة لقلبها</string>
+  <string name="ui_day_sunday">الأحد</string>
+  <string name="ui_day_monday">الإثنين</string>
+  <string name="ui_day_tuesday">الثلاثاء</string>
+  <string name="ui_day_wednesday">الأربعاء</string>
+  <string name="ui_day_thursday">الخميس</string>
+  <string name="ui_day_friday">الجمعة</string>
+  <string name="ui_day_saturday">السبت</string>
 </resources>

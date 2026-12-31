@@ -225,4 +225,20 @@
   <string name="exams_grades_update_channel_name">Exams Grades Updates</string>
   <string name="exams_grades_update_channel_description">Notifications for new exams grades</string>
   <string name="new_exams_grades_notification_title">New Exams Grades</string>
+  <string name="tab_home">Home</string>
+  <string name="tab_card">My card</string>
+  <string name="tab_studies">Studies</string>
+  <string name="ui_hello">Hello</string>
+  <string name="ui_next_class">Next class</string>
+  <string name="ui_no_class">No more classes this week</string>
+  <string name="ui_view_timetable">View timetable</string>
+  <string name="ui_full_screen">Full screen</string>
+  <string name="ui_flip_card">Tap the card to turn it</string>
+  <string name="ui_day_sunday">Sunday</string>
+  <string name="ui_day_monday">Monday</string>
+  <string name="ui_day_tuesday">Tuesday</string>
+  <string name="ui_day_wednesday">Wednesday</string>
+  <string name="ui_day_thursday">Thursday</string>
+  <string name="ui_day_friday">Friday</string>
+  <string name="ui_day_saturday">Saturday</string>
 </resources>
