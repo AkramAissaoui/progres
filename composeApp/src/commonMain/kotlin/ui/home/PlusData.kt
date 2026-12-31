@@ -112,6 +112,25 @@ data class SimModule(
     }
 }
 
+/** Keeps typed estimates while the app is open. A published official mark always replaces them. */
+object SimulatorStore {
+  var modules: List<SimModule> = emptyList()
+
+  fun merge(official: List<SimModule>): List<SimModule> {
+    val old = modules.associateBy { it.latin }
+    val merged = official.map { fresh ->
+      val previous = old[fresh.latin] ?: return@map fresh
+      fresh.copy(
+        exam = fresh.exam.ifEmpty { previous.exam },
+        cc = fresh.cc.ifEmpty { previous.cc },
+        manualExamShare = previous.manualExamShare,
+      )
+    }
+    modules = merged + modules.filter { it.latin.isEmpty() }
+    return modules
+  }
+}
+
 fun String.toMark(): Double? = replace(',', '.').toDoubleOrNull()?.takeIf { it in 0.0..20.0 }
 
 fun List<SimModule>.generalAverage(): Double? {

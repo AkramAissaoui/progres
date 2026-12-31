@@ -101,11 +101,11 @@ fun MainTabs(
   )
   var refreshCount by remember { mutableStateOf(0) }
   var plus by remember { mutableStateOf<PlusData?>(null) }
-  var modules by remember { mutableStateOf(emptyList<SimModule>()) }
+  var modules by remember { mutableStateOf(SimulatorStore.modules) }
   LaunchedEffect(refreshCount) {
     val loaded = withContext(Dispatchers.IO) { sources.load(refreshCount > 0) }
     plus = loaded
-    modules = loaded.simModules()
+    modules = SimulatorStore.merge(loaded.simModules())
   }
   val refresh = {
     onRefresh()
@@ -209,7 +209,14 @@ fun MainTabs(
     }
   }
 
-  if (simulator) SimulatorSheet(modules, { modules = it }, { simulator = false })
+  if (simulator) SimulatorSheet(
+    modules,
+    {
+      SimulatorStore.modules = it
+      modules = it
+    },
+    { simulator = false },
+  )
   if (notifications) {
     ModalBottomSheet(onDismissRequest = { notifications = false }) {
       Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
