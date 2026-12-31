@@ -48,19 +48,33 @@ class ProgresApi(
     return if (!request.status.isSuccess()) throw Exception(request.bodyAsText()) else request.body()
   }
 
-  private suspend fun getBase64EncodedStudentPhoto(uuid: Uuid, token: String): String? {
+  // The server may answer with base64 text (possibly quoted, wrapped or a data URI) or with the image itself
+  @OptIn(ExperimentalEncodingApi::class)
+  suspend fun getStudentPhoto(uuid: Uuid, token: String): ByteArray? {
     val request = client.get(Endpoints.GetStudentPhoto(uuid)) {
       headers {
         appendAll(bearerToken(token))
-        accept(ContentType.Image.JPEG)
+        accept(ContentType.Any)
       }
     }
-    return if (request.status.isSuccess()) request.bodyAsText() else null
+    if (!request.status.isSuccess()) return null
+    val bytes: ByteArray = request.body()
+    if (bytes.isImage()) return bytes
+    val text = bytes.decodeToString()
+      .substringAfter("base64,")
+      .replace("\\/", "/")
+      .replace("\\r", "")
+      .replace("\\n", "")
+      .trim()
+      .trim('"')
+    return runCatching { Base64.Mime.decode(text) }.getOrNull()?.takeIf { it.isImage() }
   }
 
-  @OptIn(ExperimentalEncodingApi::class)
-  suspend fun getStudentPhoto(uuid: Uuid, token: String): ByteArray? {
-    return getBase64EncodedStudentPhoto(uuid, token)?.let { Base64.decode(it) }
+  private fun ByteArray.isImage(): Boolean {
+    if (size < 4) return false
+    val isJpeg = this[0] == 0xFF.toByte() && this[1] == 0xD8.toByte()
+    val isPng = this[0] == 0x89.toByte() && this[1] == 'P'.code.toByte()
+    return isJpeg || isPng
   }
 
   private suspend fun getBase64EncodedEstablishmentLogo(establishmentId: Long, token: String): String? {

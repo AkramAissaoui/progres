@@ -358,7 +358,7 @@ fun CardHeader(
         lineHeight = 1.sp,
       )
       Text(
-        text = "وزارة التربية الوطنية و البحث العلمي",
+        text = "وزارة التعليم العالي و البحث العلمي",
         color = Color.Black,
         fontSize = scaledFontSize(2.4.em),
         lineHeight = 1.sp,

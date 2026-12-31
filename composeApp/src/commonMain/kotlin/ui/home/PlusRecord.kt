@@ -88,7 +88,7 @@ fun TranscriptPage(data: PlusData, onSimulator: () -> Unit) {
     current.forEach { SemesterCard(it) }
   }
   FilledTonalButton(onClick = onSimulator, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-    Text(tr("Rattrapage and average simulator", "Simulateur de rattrapage", "محاكي الاستدراك والنجاح"))
+    Text(tr("Average simulator", "Simulateur de moyenne", "محاكي الاستدراك والنجاح"))
   }
 
   val years = (transcripts.map { it.period } + decisions.map { it.period })

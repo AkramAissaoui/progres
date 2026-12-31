@@ -8,6 +8,7 @@ import mehiz.abdallah.progres.domain.models.StudentCardModel
 import mehiz.abdallah.progres.domain.models.toModel
 import mehiz.abdallah.progres.domain.models.toTable
 import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
 class StudentCardUseCase(
   private val api: ProgresApi,
@@ -57,12 +58,21 @@ class StudentCardUseCase(
   @OptIn(ExperimentalUuidApi::class)
   suspend fun getIndividualInfo(refresh: Boolean): IndividualInfoModel {
     individualInfoDao.getIndividualInfo()?.let {
-      if (!refresh) return it.toModel()
+      if (!refresh) {
+        // a photo that failed to download must not stay missing
+        if (it.photo != null) return it.toModel()
+        val photo = runCatching {
+          api.getStudentPhoto(uuid = Uuid.parse(it.uuid), token = userAuthUseCase.getToken())
+        }.getOrNull() ?: return it.toModel()
+        return it.copy(photo = photo).also { updated -> individualInfoDao.insert(updated) }.toModel()
+      }
     }
     val uuid = userAuthUseCase.getUuid()
     val token = userAuthUseCase.getToken()
     val info = api.getIndividualInfo(uuid, token)
-    val photo = api.getStudentPhoto(uuid = uuid, token = token)
+    // a failed photo download must not block the rest of the card, nor erase a saved photo
+    val photo = runCatching { api.getStudentPhoto(uuid = uuid, token = token) }.getOrNull()
+      ?: individualInfoDao.getIndividualInfo()?.photo
     if (refresh) individualInfoDao.deleteAllIndividualInfo()
     return info.let { dto ->
       dto.toTable(
