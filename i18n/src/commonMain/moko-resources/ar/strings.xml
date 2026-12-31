@@ -216,4 +216,5 @@
   <string name="ui_day_saturday">السبت</string>
   <string name="update_downloading">جاري تنزيل التحديث…</string>
   <string name="update_failed">تعذر تنزيل التحديث</string>
+  <string name="ui_lang">ar</string>
 </resources>

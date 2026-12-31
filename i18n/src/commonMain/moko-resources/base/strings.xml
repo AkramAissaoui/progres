@@ -243,4 +243,5 @@
   <string name="ui_day_saturday">Saturday</string>
   <string name="update_downloading">Downloading the update…</string>
   <string name="update_failed">The update could not be downloaded</string>
+  <string name="ui_lang">en</string>
 </resources>

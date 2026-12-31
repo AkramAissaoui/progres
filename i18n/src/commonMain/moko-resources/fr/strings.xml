@@ -217,4 +217,5 @@
   <string name="ui_day_saturday">Samedi</string>
   <string name="update_downloading">Téléchargement de la mise à jour…</string>
   <string name="update_failed">Échec du téléchargement de la mise à jour</string>
+  <string name="ui_lang">fr</string>
 </resources>

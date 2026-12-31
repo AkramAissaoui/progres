@@ -7,13 +7,15 @@ import preferences.preference.getEnum
 import presentation.theme.DarkMode
 
 class BasePreferences(
-  preferences: PreferenceStore
+  private val preferences: PreferenceStore
 ) {
   val isLoggedIn = preferences.getBoolean("is_logged_in")
 
   val darkMode = preferences.getEnum("dark_mode", DarkMode.System)
   val materialYou = preferences.getBoolean("material_you")
   val language = preferences.getEnum("lang", Language.System)
+
+  fun absences(key: String) = preferences.getInt("absences_$key", 0)
 }
 
 enum class Language(val locale: String?, val string: StringResource) {
