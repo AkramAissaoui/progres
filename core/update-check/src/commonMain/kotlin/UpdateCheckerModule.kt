@@ -6,7 +6,7 @@ val UpdateCheckerModule = module {
     AppUpdateCheck(
       get(),
       BuildKonfig.tag,
-      "abdallahmehiz",
+      "AkramAissaoui",
       "progres"
     )
   }

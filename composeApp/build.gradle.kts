@@ -98,7 +98,7 @@ android {
     applicationId = appPackageName
     minSdk = libs.versions.android.minSdk.get().toInt()
     targetSdk = libs.versions.android.targetSdk.get().toInt()
-    versionCode = appVersionCode
+    versionCode = appVersionCode + (System.getenv("BUILD_NUMBER")?.toIntOrNull() ?: 0)
     versionName = appVersionName
     multiDexEnabled = true
     vectorDrawables.useSupportLibrary = true
@@ -107,6 +107,17 @@ android {
     resources {
       excludes += "/META-INF/{AL2.0,LGPL2.1}"
       excludes += "**/dokka/**"
+    }
+  }
+  signingConfigs {
+    getByName("debug") {
+      // One fixed key, so each update installs over the previous version.
+      System.getenv("SIGNING_KEYSTORE_FILE")?.let {
+        storeFile = file(it)
+        storePassword = "android"
+        keyAlias = "progres"
+        keyPassword = "android"
+      }
     }
   }
   buildTypes {

@@ -5,9 +5,15 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      BUILD_NUMBER: ${{ github.run_number }}
+      SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
     steps:
       - uses: actions/checkout@v4
 
@@ -17,12 +23,29 @@ jobs:
           java-version: 21
           cache: gradle
 
+      - name: Prepare the signing key
+        if: env.SIGNING_KEYSTORE != ''
+        run: |
+          echo "$SIGNING_KEYSTORE" | base64 -d > "$RUNNER_TEMP/progres.keystore"
+          echo "SIGNING_KEYSTORE_FILE=$RUNNER_TEMP/progres.keystore" >> "$GITHUB_ENV"
+
       - name: Build installable APK
         run: |
           chmod +x ./gradlew
           ./gradlew :composeApp:assembleDebug
+          cp composeApp/build/outputs/apk/debug/*.apk progres.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: progres
-          path: composeApp/build/outputs/apk/debug/*.apk
+          path: progres.apk
+
+      - name: Publish the update
+        if: env.SIGNING_KEYSTORE != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "build-$BUILD_NUMBER" progres.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Build $BUILD_NUMBER" --notes "$(git log -1 --format=%s)" --latest
+
+      - name: Signing key missing
+        if: env.SIGNING_KEYSTORE == ''
+        run: echo "::warning::Add the SIGNING_KEYSTORE secret to publish in-app updates."

@@ -44,7 +44,7 @@ buildkonfig {
   packageName = "mehiz.abdallah.progres.update_check.BuildKonfig"
 
   defaultConfigs {
-    buildConfigField(STRING, "tag", "v${libs.versions.app.version.name.get()}")
+    buildConfigField(STRING, "tag", "build-${System.getenv("BUILD_NUMBER") ?: "0"}")
   }
 }
 

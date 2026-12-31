@@ -184,7 +184,7 @@
   <string name="about_oss_libraries">Bibliothèques open source</string>
   <string name="about_privacy_policy">Politique de confidentialité</string>
 
-  <string name="new_update_available">Une nouvelle mise à jour est disponible</string>
+  <string name="new_update_available">Mise à jour disponible : touchez pour installer</string>
 
   <string name="enable_notifications">Activer les notifications</string>
 
@@ -215,4 +215,6 @@
   <string name="ui_day_thursday">Jeudi</string>
   <string name="ui_day_friday">Vendredi</string>
   <string name="ui_day_saturday">Samedi</string>
+  <string name="update_downloading">Téléchargement de la mise à jour…</string>
+  <string name="update_failed">Échec du téléchargement de la mise à jour</string>
 </resources>

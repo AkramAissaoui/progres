@@ -101,7 +101,11 @@ private fun NewUpdateBanner(modifier: Modifier = Modifier) {
     modifier = Modifier
       .background(MaterialTheme.colorScheme.tertiary)
       .fillMaxWidth()
-      .clickable { platformUtils.openURI(platformUtils.getString(MR.strings.repository_url) + "/releases/latest") }
+      .clickable {
+        platformUtils.installUpdate(
+          platformUtils.getString(MR.strings.repository_url) + "/releases/latest/download/progres.apk",
+        )
+      }
       .padding(4.dp)
       .then(modifier),
     color = MaterialTheme.colorScheme.onTertiary,

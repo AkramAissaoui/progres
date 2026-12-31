@@ -9,6 +9,8 @@ expect class PlatformUtils {
 
   fun openURI(uri: String)
 
+  fun installUpdate(apkUrl: String)
+
   fun copyTextToClipboard(text: String)
 
   fun getString(res: StringResource, vararg args: Any): String
