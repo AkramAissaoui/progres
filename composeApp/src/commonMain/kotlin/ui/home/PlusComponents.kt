@@ -1,5 +1,6 @@
 package ui.home
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -91,11 +92,11 @@ fun Segments(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, modif
         maxLines = 1,
         style = MaterialTheme.typography.labelMedium,
         fontWeight = FontWeight.Bold,
-        color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+        color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier
           .weight(1f)
           .clip(RoundedCornerShape(14.dp))
-          .background(if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest)
+          .background(if (active) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerHighest)
           .clickable { onSelect(index) }
           .padding(vertical = 12.dp, horizontal = 2.dp),
       )
@@ -135,6 +136,31 @@ fun SectionTitle(title: String, action: String? = null, onAction: () -> Unit = {
         fontWeight = FontWeight.Bold,
         modifier = Modifier.clickable(onClick = onAction),
       )
+    }
+  }
+}
+
+@Composable
+fun ChoicePills(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+  Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    labels.forEachIndexed { index, label ->
+      val active = index == selected
+      Surface(
+        onClick = { onSelect(index) },
+        shape = RoundedCornerShape(18.dp),
+        color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+        border = if (active) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
+        modifier = Modifier.weight(1f),
+      ) {
+        Text(
+          label,
+          textAlign = TextAlign.Center,
+          maxLines = 1,
+          fontWeight = FontWeight.Bold,
+          style = MaterialTheme.typography.labelLarge,
+          modifier = Modifier.padding(vertical = 12.dp),
+        )
+      }
     }
   }
 }

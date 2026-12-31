@@ -11,9 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,8 +25,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
 import kotlinx.datetime.Clock
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.TimeZone
@@ -38,7 +34,6 @@ import mehiz.abdallah.progres.domain.models.SubjectScheduleModel
 import org.koin.compose.koinInject
 import preferences.BasePreferences
 import preferences.preference.collectAsState
-import ui.home.transcripts.TranscriptScreen
 
 @Composable
 fun StudiesPage(
@@ -59,9 +54,9 @@ fun StudiesPage(
   )
   when (section) {
     0 -> Marks(data)
-    1 -> Transcript(onSimulator)
+    1 -> TranscriptPage(data, onSimulator)
     2 -> Timetable(data)
-    else -> Status()
+    else -> StatusPage()
   }
 }
 
@@ -69,7 +64,7 @@ fun StudiesPage(
 private fun Marks(data: PlusData) {
   var kind by rememberSaveable { mutableStateOf(0) }
   val arabic = isArabic()
-  Segments(
+  ChoicePills(
     listOf(tr("Exams", "Examens", "الامتحانات"), tr("Continuous (CC)", "Contrôle continu", "المراقبة المستمرة")),
     kind,
     { kind = it },
@@ -104,34 +99,6 @@ private fun MarkCard(name: String, detail: String, grade: Double?) {
 }
 
 @Composable
-private fun Transcript(onSimulator: () -> Unit) {
-  val navigator = LocalNavigator.currentOrThrow
-  Button(onClick = onSimulator, modifier = Modifier.fillMaxWidth()) {
-    Text(tr("Average simulator", "Simulateur de moyenne", "محاكي المعدل"))
-  }
-  OutlinedButton(onClick = { navigator.push(TranscriptScreen) }, modifier = Modifier.fillMaxWidth()) {
-    Text(tr("Official transcripts and past years", "Relevés officiels et années passées", "الكشوف الرسمية والسنوات السابقة"))
-  }
-}
-
-@Composable
-private fun Status() {
-  val navigator = LocalNavigator.currentOrThrow
-  val hidden = listOf(0, 1, 5, 6, 7, 8)
-  screens.filter { it.enabled && it.destination != null }.filterIndexed { index, _ -> index !in hidden }.forEach { item ->
-    Panel(onClick = { item.destination?.let { navigator.push(it) } }) {
-      Text(dev.icerock.moko.resources.compose.stringResource(item.title), fontWeight = FontWeight.Bold)
-    }
-  }
-  // Discharge is the first entry of the list and belongs here too.
-  screens.first().let { item ->
-    Panel(onClick = { item.destination?.let { navigator.push(it) } }) {
-      Text(dev.icerock.moko.resources.compose.stringResource(item.title), fontWeight = FontWeight.Bold)
-    }
-  }
-}
-
-@Composable
 fun dayName(day: DayOfWeek): String = when (day) {
   DayOfWeek.SUNDAY -> tr("Sun", "Dim", "أحد")
   DayOfWeek.MONDAY -> tr("Mon", "Lun", "إثن")
@@ -148,21 +115,31 @@ private fun Timetable(data: PlusData) {
   val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
   var day by rememberSaveable { mutableStateOf(today.dayOfWeek.ordinal) }
   val arabic = isArabic()
-  Segments(listOf(tr("Classes", "Séances", "الحصص"), tr("Exams", "Examens", "الامتحانات")), kind, { kind = it })
+  ChoicePills(listOf(tr("Classes", "Séances", "الحصص"), tr("Exams", "Examens", "الامتحانات")), kind, { kind = it })
 
   if (kind == 1) {
     if (data.examDates.isEmpty()) Panel { Text(tr("No exam dates published", "Aucune date publiée", "لا توجد مواعيد منشورة")) }
+    // When every exam carries the same date and time, the university has not set real dates yet.
+    val placeholder = data.examDates.size > 2 &&
+      data.examDates.distinctBy { it.examDate to it.examStartHour }.size == 1
     data.examDates.forEach {
       Panel {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
           Column(Modifier.weight(1f)) {
-            Text(if (arabic) it.subjectStringArabic else it.subjectStringLatin, fontWeight = FontWeight.Bold)
             Text(
-              it.examDate.toString() + if (it.examDate == today) " • " + tr("today", "aujourd'hui", "اليوم") else "",
+              (if (arabic) it.subjectStringArabic else it.subjectStringLatin).trim().trimEnd('-').trim(),
+              fontWeight = FontWeight.Bold,
+            )
+            Text(
+              when {
+                placeholder -> tr("Date not published", "Date non publiée", "التاريخ غير منشور")
+                it.examDate == today -> "${it.examDate} • " + tr("today", "aujourd'hui", "اليوم")
+                else -> it.examDate.toString()
+              },
               style = MaterialTheme.typography.labelMedium,
             )
           }
-          Pill(it.examStartHour.formatHHmm())
+          if (!placeholder) Pill(it.examStartHour.formatHHmm())
         }
       }
     }
@@ -208,7 +185,7 @@ private fun ClassCard(item: SubjectScheduleModel, arabic: Boolean) {
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         // Counted by hand: each tap adds one, and after 3 it goes back to 0.
-        Pill(tr("Absences", "Absences", "الغياب") + " $absences/3", onClick = { preference.set((absences + 1) % 4) })
+        Pill("●".repeat(absences) + "○".repeat(3 - absences) + "  " + tr("Absences", "Absences", "الغياب") + " $absences/3", onClick = { preference.set((absences + 1) % 4) })
       }
       Pill(item.hourlyRangeStart?.formatHHmm() ?: "—")
     }

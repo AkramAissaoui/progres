@@ -8,11 +8,15 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.work.BackoffPolicy
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -62,6 +66,9 @@ class MainActivity : ComponentActivity() {
       .getInstance(applicationContext)
       .enqueueUniquePeriodicWork("auth_refresh", ExistingPeriodicWorkPolicy.UPDATE, authRefreshWorker)
 
+    applyLanguage()
+    val startLanguage = preferences.language.get()
+
     setContent {
       val preferences = koinInject<BasePreferences>()
       val darkMode by preferences.darkMode.collectAsState()
@@ -72,15 +79,40 @@ class MainActivity : ComponentActivity() {
           darkScrim = Color.Transparent.toArgb(),
         ) { darkMode == DarkMode.Dark || (darkMode == DarkMode.System && isSystemInDarkTheme) },
       )
-      App(onReady = { isLoading = false })
+      val language by preferences.language.collectAsState()
+      LaunchedEffect(language) {
+        if (language != startLanguage) recreate()
+      }
+      val direction = if (language.locale?.startsWith("ar") == true) {
+        LayoutDirection.Rtl
+      } else if (language.locale != null) {
+        LayoutDirection.Ltr
+      } else {
+        LocalLayoutDirection.current
+      }
+      CompositionLocalProvider(LocalLayoutDirection provides direction) {
+        App(onReady = { isLoading = false })
+      }
     }
   }
 
   override fun onResume() {
-    preferences.language.get().locale?.let {
-      resources.configuration.setLocale(Locale(it))
-      StringDesc.localeType = StringDesc.LocaleType.Custom(it)
-    }
+    applyLanguage()
     super.onResume()
+  }
+
+  @Suppress("DEPRECATION")
+  private fun applyLanguage() {
+    val tag = preferences.language.get().locale
+    if (tag == null) {
+      StringDesc.localeType = StringDesc.LocaleType.System
+      return
+    }
+    val locale = Locale.forLanguageTag(tag)
+    Locale.setDefault(locale)
+    val config = resources.configuration
+    config.setLocale(locale)
+    resources.updateConfiguration(config, resources.displayMetrics)
+    StringDesc.localeType = StringDesc.LocaleType.Custom(locale.language)
   }
 }
