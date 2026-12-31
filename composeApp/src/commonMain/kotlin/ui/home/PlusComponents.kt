@@ -1,5 +1,6 @@
 package ui.home
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -32,9 +33,10 @@ fun Panel(
   content: @Composable ColumnScope.() -> Unit,
 ) {
   Surface(
-    shape = RoundedCornerShape(22.dp),
+    shape = RoundedCornerShape(16.dp),
     color = MaterialTheme.colorScheme.surfaceContainer,
-    shadowElevation = 2.dp,
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .4f)),
+    shadowElevation = 1.dp,
     modifier = modifier.fillMaxWidth(),
   ) {
     Column(
@@ -105,15 +107,10 @@ fun Segments(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, modif
 }
 
 @Composable
-fun Tile(icon: ImageVector, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun Tile(icon: ImageVector, label: String, accent: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
   Panel(modifier, onClick) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-      Box(
-        Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primaryContainer),
-        contentAlignment = Alignment.Center,
-      ) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
-      }
+      IconBox(icon, accent)
       Text(
         label,
         maxLines = 1,
@@ -164,3 +161,19 @@ fun ChoicePills(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     }
   }
 }
+
+/** An icon on a soft tint of its own colour. */
+@Composable
+fun IconBox(icon: ImageVector, accent: Color) {
+  Box(
+    Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(accent.copy(alpha = .14f)),
+    contentAlignment = Alignment.Center,
+  ) {
+    Icon(icon, null, tint = accent)
+  }
+}
+
+val Mint = Color(0xFF0B8A63)
+val Sky = Color(0xFF0E83A8)
+val Lavender = Color(0xFF6D5BD0)
+val Amber = Color(0xFFC2700C)

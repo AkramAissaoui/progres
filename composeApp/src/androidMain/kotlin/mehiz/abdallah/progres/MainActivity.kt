@@ -1,5 +1,9 @@
 package mehiz.abdallah.progres
 
+import presentation.theme.LocalAppFont
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.Font
 import App
 import android.os.Build
 import android.os.Bundle
@@ -90,7 +94,13 @@ class MainActivity : ComponentActivity() {
       } else {
         LocalLayoutDirection.current
       }
-      CompositionLocalProvider(LocalLayoutDirection provides direction) {
+      val font = FontFamily(
+        Font(R.font.cairo_regular, FontWeight.Normal),
+        Font(R.font.cairo_medium, FontWeight.Medium),
+        Font(R.font.cairo_semibold, FontWeight.SemiBold),
+        Font(R.font.cairo_bold, FontWeight.Bold),
+      )
+      CompositionLocalProvider(LocalLayoutDirection provides direction, LocalAppFont provides font) {
         App(onReady = { isLoading = false })
       }
     }

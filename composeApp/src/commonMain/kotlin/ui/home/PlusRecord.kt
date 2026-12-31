@@ -1,5 +1,6 @@
 package ui.home
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -86,7 +87,7 @@ fun TranscriptPage(data: PlusData, onSimulator: () -> Unit) {
   } else {
     current.forEach { SemesterCard(it) }
   }
-  FilledTonalButton(onClick = onSimulator, modifier = Modifier.fillMaxWidth()) {
+  FilledTonalButton(onClick = onSimulator, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
     Text(tr("Rattrapage and average simulator", "Simulateur de rattrapage", "محاكي الاستدراك والنجاح"))
   }
 
@@ -95,7 +96,7 @@ fun TranscriptPage(data: PlusData, onSimulator: () -> Unit) {
     .distinctBy { it.academicYearId }
     .sortedByDescending { it.academicYearCode }
   if (years.isEmpty()) return
-  OutlinedButton(onClick = { showPast = !showPast }, modifier = Modifier.fillMaxWidth()) {
+  OutlinedButton(onClick = { showPast = !showPast }, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
     Text(tr("Previous years", "Années précédentes", "أرشيف السنوات السابقة") + " (${years.size})")
   }
   if (!showPast) return

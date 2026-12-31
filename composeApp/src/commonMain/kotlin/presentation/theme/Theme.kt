@@ -1,5 +1,8 @@
 package presentation.theme
 
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.material3.Typography
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -90,6 +93,27 @@ private val darkScheme = darkColorScheme(
   surfaceContainerHighest = surfaceContainerHighestDark,
 )
 
+/** The app font, supplied by the platform. Null keeps the system font. */
+val LocalAppFont = staticCompositionLocalOf<FontFamily?> { null }
+
+private fun Typography.withFont(font: FontFamily) = copy(
+  displayLarge = displayLarge.copy(fontFamily = font),
+  displayMedium = displayMedium.copy(fontFamily = font),
+  displaySmall = displaySmall.copy(fontFamily = font),
+  headlineLarge = headlineLarge.copy(fontFamily = font),
+  headlineMedium = headlineMedium.copy(fontFamily = font),
+  headlineSmall = headlineSmall.copy(fontFamily = font),
+  titleLarge = titleLarge.copy(fontFamily = font),
+  titleMedium = titleMedium.copy(fontFamily = font),
+  titleSmall = titleSmall.copy(fontFamily = font),
+  bodyLarge = bodyLarge.copy(fontFamily = font),
+  bodyMedium = bodyMedium.copy(fontFamily = font),
+  bodySmall = bodySmall.copy(fontFamily = font),
+  labelLarge = labelLarge.copy(fontFamily = font),
+  labelMedium = labelMedium.copy(fontFamily = font),
+  labelSmall = labelSmall.copy(fontFamily = font),
+)
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AppTheme(content: @Composable () -> Unit) {
@@ -112,6 +136,7 @@ fun AppTheme(content: @Composable () -> Unit) {
 
   MaterialExpressiveTheme(
     colorScheme = colorScheme,
+    typography = LocalAppFont.current?.let { Typography().withFont(it) } ?: Typography(),
     content = content,
   )
 }

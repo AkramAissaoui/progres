@@ -1,5 +1,12 @@
 package ui.home
 
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -51,9 +58,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
@@ -140,13 +145,14 @@ fun MainTabs(
         SquareButton(onClick = { if (!isRefreshing) refresh() }) { Icon(Icons.Rounded.Refresh, null) }
         SquareButton(onClick = { notifications = true }) { Icon(Icons.Rounded.Notifications, null) }
         SquareButton(onClick = { profile = true }) {
-          Text(card?.individualFirstNameLatin?.take(1).orEmpty(), fontWeight = FontWeight.Bold)
+          val name = if (isArabic()) card?.individualFirstNameArabic else card?.individualFirstNameLatin
+          Text(name?.take(1).orEmpty(), fontWeight = FontWeight.Bold)
         }
       }
     },
     bottomBar = {
       Surface(
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
         shadowElevation = 8.dp,
         modifier = Modifier.navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
@@ -318,6 +324,12 @@ private fun HomePage(
         Text("${(progress * 100).toInt()}%", color = Color.White, fontWeight = FontWeight.Bold)
       }
     }
+    LinearProgressIndicator(
+      progress = { progress },
+      color = Color.White,
+      trackColor = Color.White.copy(alpha = .25f),
+      modifier = Modifier.fillMaxWidth(),
+    )
     Text(
       tr("View timetable", "Voir l'emploi du temps", "عرض التوقيت"),
       color = Color(0xFF04573F),
@@ -327,16 +339,21 @@ private fun HomePage(
   }
 
   Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-    Tile(Icons.Rounded.Badge, tr("My cards", "Mes cartes", "بطاقاتي"), Modifier.weight(1f), onCards)
-    Tile(Icons.Rounded.Calculate, tr("Simulator", "Simulateur", "المحاكي"), Modifier.weight(1f), onSimulator)
-    Tile(Icons.Rounded.School, tr("Marks", "Notes", "النقاط"), Modifier.weight(1f)) { onStudies(NOTES_SECTION) }
+    Tile(Icons.Rounded.Badge, tr("My cards", "Mes cartes", "بطاقاتي"), Mint, Modifier.weight(1f), onCards)
+    Tile(Icons.Rounded.Calculate, tr("Simulator", "Simulateur", "المحاكي"), Sky, Modifier.weight(1f), onSimulator)
+    Tile(Icons.Rounded.School, tr("Marks", "Notes", "النقاط"), Lavender, Modifier.weight(1f)) { onStudies(NOTES_SECTION) }
   }
 
   SectionTitle(tr("Up next", "Au programme", "برنامج اليوم"), tr("View all", "Tout voir", "عرض الكل")) {
     onStudies(TIMETABLE_SECTION)
   }
   Panel {
-    Row(Modifier.fillMaxWidth().clickable { onStudies(TIMETABLE_SECTION) }, verticalAlignment = Alignment.CenterVertically) {
+    Row(
+      Modifier.fillMaxWidth().clickable { onStudies(TIMETABLE_SECTION) },
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      IconBox(Icons.Rounded.School, Mint)
       Column(Modifier.weight(1f)) {
         Text(
           next?.let { if (arabic) it.subjectStringArabic else it.subjectStringLatin }
@@ -353,11 +370,22 @@ private fun HomePage(
       }
       next?.hourlyRangeStart?.let { Pill(it.formatHHmm()) }
     }
-    Text(
-      tr("Meal booking", "Réservation des repas", "حجوزات الإطعام"),
-      fontWeight = FontWeight.Bold,
-      modifier = Modifier.fillMaxWidth().clickable(onClick = onMeals).padding(vertical = 8.dp),
-    )
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))
+    Row(
+      Modifier.fillMaxWidth().clickable(onClick = onMeals),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      IconBox(Icons.Rounded.Restaurant, Amber)
+      Column(Modifier.weight(1f)) {
+        Text(tr("Meal booking", "Réservation des repas", "حجوزات الإطعام"), fontWeight = FontWeight.Bold)
+        Text(
+          tr("In the official WebEtu app", "Dans l'application WebEtu officielle", "في تطبيق WebEtu الرسمي"),
+          style = MaterialTheme.typography.labelMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+    }
   }
 
   SectionTitle(tr("Academic record", "Parcours académique", "المسار الأكاديمي"))
@@ -373,6 +401,11 @@ private fun HomePage(
           "${plus.publishedMarks} / ${plus.expectedMarks}",
           style = MaterialTheme.typography.headlineSmall,
           fontWeight = FontWeight.Bold,
+        )
+        Text(
+          "${plus.exams.size} " + tr("exams", "examens", "امتحان") + "، ${plus.cc.size} CC",
+          style = MaterialTheme.typography.labelSmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
     }
@@ -450,20 +483,33 @@ private fun ColumnScope.CardTab(data: HomeScreenUIData) {
   var fullScreen by remember { mutableStateOf(false) }
   val card = data.studentCard
 
-  // Lay the card out slightly smaller so that all of its text fits inside it.
-  val density = LocalDensity.current
-  CompositionLocalProvider(LocalDensity provides Density(density.density * .82f, 1f)) {
-    StudentCard(
-      card = card,
-      accommodationState = data.accommodationStateModel,
-      type = when {
-        !back -> CardType.FRONT
-        data.accommodationStateModel != null -> CardType.ACCOMMODATION
-        card.isTransportPaid -> CardType.TRANSPORT
-        else -> CardType.EMPTY
-      },
-      modifier = Modifier.clickable { back = !back },
-    )
+  val type = when {
+    !back -> CardType.FRONT
+    data.accommodationStateModel != null -> CardType.ACCOMMODATION
+    card.isTransportPaid -> CardType.TRANSPORT
+    else -> CardType.EMPTY
+  }
+  // The card is laid out at screen width, then turned and enlarged, as in the full-screen view.
+  BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val cardWidth = maxWidth + 32.dp
+    val zoom = 1.4f
+    Box(Modifier.fillMaxWidth().height(cardWidth * zoom), contentAlignment = Alignment.Center) {
+      CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        StudentCard(
+          card = card,
+          accommodationState = if (back) data.accommodationStateModel else null,
+          type = type,
+          modifier = Modifier
+            .requiredWidth(cardWidth)
+            .graphicsLayer {
+              rotationZ = -90f
+              scaleX = zoom
+              scaleY = zoom
+            }
+            .clickable { back = !back },
+        )
+      }
+    }
   }
   Text(tr("Tap the card to turn it", "Touchez la carte pour la retourner", "المس البطاقة لقلبها"), Modifier.align(Alignment.CenterHorizontally))
   OutlinedButton(onClick = { fullScreen = true }, modifier = Modifier.align(Alignment.CenterHorizontally)) {

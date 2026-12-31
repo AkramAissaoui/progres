@@ -1,5 +1,7 @@
 package presentation
 
+import androidx.compose.material3.Typography
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -274,45 +276,47 @@ fun StudentCard(
   type: CardType,
   modifier: Modifier = Modifier,
 ) {
-  ConstraintLayout(
-    modifier = modifier.fillMaxWidth().aspectRatio(1.7f).shadow(
-      elevation = 8.dp,
-      shape = RoundedCornerShape(10),
-    ),
-  ) {
-    val (cardBackground, cardContent) = createRefs()
-    Image(
-      painter = painterResource(
-        if (type == CardType.EMPTY) Res.drawable.card_student_empty else Res.drawable.card_student_empty_dz,
+  MaterialTheme(colorScheme = MaterialTheme.colorScheme, typography = Typography()) {
+    ConstraintLayout(
+      modifier = modifier.fillMaxWidth().aspectRatio(1.7f).shadow(
+        elevation = 8.dp,
+        shape = RoundedCornerShape(10),
       ),
-      null,
-      contentScale = ContentScale.FillBounds,
-      modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(10)).constrainAs(cardBackground) {},
-    )
-    if (type != CardType.EMPTY) {
-      Column(
-        modifier = Modifier
-          .aspectRatio(1.7f)
-          .constrainAs(cardContent) {
-            start.linkTo(cardBackground.start)
-            top.linkTo(cardBackground.top)
-            bottom.linkTo(cardBackground.bottom)
-            end.linkTo(cardBackground.end)
-          },
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-      ) {
+    ) {
+      val (cardBackground, cardContent) = createRefs()
+      Image(
+        painter = painterResource(
+          if (type == CardType.EMPTY) Res.drawable.card_student_empty else Res.drawable.card_student_empty_dz,
+        ),
+        null,
+        contentScale = ContentScale.FillBounds,
+        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(10)).constrainAs(cardBackground) {},
+      )
+      if (type != CardType.EMPTY) {
         Column(
           modifier = Modifier
-            .fillMaxWidth(.9f)
-            .fillMaxHeight(.95f),
+            .aspectRatio(1.7f)
+            .constrainAs(cardContent) {
+              start.linkTo(cardBackground.start)
+              top.linkTo(cardBackground.top)
+              bottom.linkTo(cardBackground.bottom)
+              end.linkTo(cardBackground.end)
+            },
+          verticalArrangement = Arrangement.Center,
+          horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-          Column {
-            CardHeader(card = card, accommodationState = accommodationState, type = type)
-            CardInformationRow(card = card, accommodationState = accommodationState, type = type)
+          Column(
+            modifier = Modifier
+              .fillMaxWidth(.9f)
+              .fillMaxHeight(.95f),
+          ) {
+            Column {
+              CardHeader(card = card, accommodationState = accommodationState, type = type)
+              CardInformationRow(card = card, accommodationState = accommodationState, type = type)
+            }
+            Spacer(Modifier.weight(1f))
+            CardFooter(card = card)
           }
-          Spacer(Modifier.weight(1f))
-          CardFooter(card = card)
         }
       }
     }
