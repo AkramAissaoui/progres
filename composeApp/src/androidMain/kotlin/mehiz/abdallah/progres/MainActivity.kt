@@ -5,6 +5,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.Font
 import App
+import android.content.Context
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -38,11 +40,22 @@ import utils.UpdatesWorkers
 import java.time.Duration
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import kotlin.math.roundToInt
+
+private const val UI_SCALE = 0.87f
 
 class MainActivity : ComponentActivity() {
   private val platformUtils by inject<PlatformUtils>()
   private var isLoading by mutableStateOf(false)
   private val preferences by inject<BasePreferences>()
+
+  // Draws the whole app, sheets and dialogs included, a bit smaller than the phone's default.
+  // The phone's own font size setting still applies on top.
+  override fun attachBaseContext(newBase: Context) {
+    val config = Configuration(newBase.resources.configuration)
+    config.densityDpi = (config.densityDpi * UI_SCALE).roundToInt()
+    super.attachBaseContext(newBase.createConfigurationContext(config))
+  }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
