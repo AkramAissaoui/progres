@@ -251,21 +251,24 @@ fun StatusPage() {
   Panel {
     Text(tr("Quitus (clearance)", "Quitus", "تبرئة الذمة (Quitus)"), fontWeight = FontWeight.Bold)
     val state = loaded.discharge
-    if (state == null) {
-      Text(tr("No information available", "Aucune information", "لا توجد معلومات"))
-    } else {
-      // Shows each flag exactly as the server sends it.
-      listOf(
-        tr("Department", "Département", "القسم") to state.departmentLevel,
-        tr("Faculty library", "Bibliothèque de faculté", "مكتبة الكلية") to state.facultyLevel,
-        tr("Central library", "Bibliothèque centrale", "المكتبة المركزية") to state.centralLibraryLevel,
-        tr("Residence", "Résidence", "الإقامة الجامعية") to state.residenceLevel,
-        tr("Scholarship", "Bourse", "المنحة") to state.scholarshipLevel,
-      ).forEach { (name, value) ->
-        Row {
-          Text(name, modifier = Modifier.weight(1f))
-          Text(if (value) "✓" else "✗", fontWeight = FontWeight.Bold)
-        }
+    // Shows each flag exactly as the server sends it, or "—" when there is none.
+    listOf(
+      tr("Department", "Département", "القسم") to state?.departmentLevel,
+      tr("Faculty library", "Bibliothèque de faculté", "مكتبة الكلية") to state?.facultyLevel,
+      tr("Central library", "Bibliothèque centrale", "المكتبة المركزية") to state?.centralLibraryLevel,
+      tr("Residence", "Résidence", "الإقامة الجامعية") to state?.residenceLevel,
+      tr("Scholarship", "Bourse", "المنحة") to state?.scholarshipLevel,
+    ).forEach { (name, value) ->
+      Row {
+        Text(name, modifier = Modifier.weight(1f))
+        Text(
+          when (value) {
+            true -> "✓"
+            false -> "✗"
+            null -> "—"
+          },
+          fontWeight = FontWeight.Bold,
+        )
       }
     }
   }

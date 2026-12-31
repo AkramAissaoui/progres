@@ -585,7 +585,7 @@ fun CardInformationRow(
       Icon(
         Icons.Filled.AccountBox,
         null,
-        tint = Color.Black,
+        tint = Color(0xFFC9CFCD),
         modifier = Modifier.weight(1f).fillMaxWidth(.8f).aspectRatio(1 / 1.1f),
       )
     } else {

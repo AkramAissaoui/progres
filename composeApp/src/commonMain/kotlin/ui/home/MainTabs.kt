@@ -328,6 +328,7 @@ private fun HomePage(
       progress = { progress },
       color = Color.White,
       trackColor = Color.White.copy(alpha = .25f),
+      drawStopIndicator = {},
       modifier = Modifier.fillMaxWidth(),
     )
     Text(
@@ -403,7 +404,7 @@ private fun HomePage(
           fontWeight = FontWeight.Bold,
         )
         Text(
-          "${plus.exams.size} " + tr("exams", "examens", "امتحان") + "، ${plus.cc.size} CC",
+          "${plus.exams.size} " + tr("exams", "examens", "امتحان") + tr(", ", ", ", "، ") + "${plus.cc.size} CC",
           style = MaterialTheme.typography.labelSmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
