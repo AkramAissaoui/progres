@@ -197,13 +197,15 @@ object CCGradesScreen : Screen {
       }
       Text(
         text = grade.subjectStringLatin,
-        maxLines = 1,
-        modifier = Modifier.weight(1f).basicMarquee(),
+        maxLines = 3,
+        modifier = Modifier.weight(1f),
       )
       Text(
-        stringResource(MR.strings.grade_int, grade.grade ?: 0f, 20),
+        grade.grade?.let { stringResource(MR.strings.grade_int, it, 20) } ?: "—",
         maxLines = 1,
-        color = if ((grade.grade ?: 0.0) >= 10) {
+        color = if (grade.grade == null) {
+          MaterialTheme.colorScheme.onSurfaceVariant
+        } else if ((grade.grade ?: 0.0) >= 10) {
           MaterialTheme.colorScheme.primary
         } else {
           MaterialTheme.colorScheme.error

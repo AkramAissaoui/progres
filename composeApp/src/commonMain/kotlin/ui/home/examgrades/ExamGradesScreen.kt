@@ -299,8 +299,8 @@ object ExamGradesScreen : Screen {
       Text(
         subject.subjectLabelLatin,
         fontSize = 12.sp,
-        maxLines = 1,
-        modifier = Modifier.weight(3.5f).basicMarquee(),
+        maxLines = 3,
+        modifier = Modifier.weight(3.5f),
       )
       Text(
         stringResource(MR.strings.generic_float, subject.credit),
@@ -313,11 +313,13 @@ object ExamGradesScreen : Screen {
         modifier = Modifier.weight(1f),
       )
       Text(
-        stringResource(MR.strings.grade_int, subject.grade ?: 0f, 20),
+        subject.grade?.let { stringResource(MR.strings.grade_int, it, 20) } ?: "—",
         fontSize = 12.sp,
         modifier = Modifier.weight(1.5f),
         textAlign = TextAlign.End,
-        color = if ((subject.grade ?: 0.0) < 10.0) {
+        color = if (subject.grade == null) {
+          MaterialTheme.colorScheme.onSurfaceVariant
+        } else if ((subject.grade ?: 0.0) < 10.0) {
           MaterialTheme.colorScheme.error
         } else {
           MaterialTheme.colorScheme.primary
