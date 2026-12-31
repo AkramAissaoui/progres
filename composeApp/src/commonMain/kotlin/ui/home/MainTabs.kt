@@ -1,5 +1,13 @@
 package ui.home
 
+import AppUpdateCheck
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import presentation.UpdateFeedback
+import presentation.installLatestUpdate
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.graphics.graphicsLayer
@@ -107,12 +115,16 @@ fun MainTabs(
   var refreshCount by remember { mutableStateOf(0) }
   var plus by remember { mutableStateOf<PlusData?>(null) }
   var modules by remember { mutableStateOf(SimulatorStore.modules) }
+  var loadingPlus by remember { mutableStateOf(false) }
   LaunchedEffect(refreshCount) {
     val loaded = withContext(Dispatchers.IO) { sources.load(refreshCount > 0) }
     plus = loaded
     modules = SimulatorStore.merge(loaded.simModules())
+    loadingPlus = false
   }
+  val refreshing = isRefreshing || loadingPlus
   val refresh = {
+    loadingPlus = true
     onRefresh()
     refreshCount++
     Unit
@@ -142,7 +154,7 @@ fun MainTabs(
           fontWeight = FontWeight.Bold,
           modifier = Modifier.weight(1f),
         )
-        SquareButton(onClick = { if (!isRefreshing) refresh() }) { Icon(Icons.Rounded.Refresh, null) }
+        SquareButton(onClick = { if (!refreshing) refresh() }) { RefreshIcon(refreshing) }
         SquareButton(onClick = { notifications = true }) { Icon(Icons.Rounded.Notifications, null) }
         SquareButton(onClick = { profile = true }) {
           val name = if (isArabic()) card?.individualFirstNameArabic else card?.individualFirstNameLatin
@@ -151,24 +163,27 @@ fun MainTabs(
       }
     },
     bottomBar = {
-      Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        shadowElevation = 8.dp,
-        modifier = Modifier.navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
-      ) {
-        Row(Modifier.fillMaxWidth().padding(6.dp)) {
-          BarItem(Icons.Rounded.Home, tr("Home", "Accueil", "الرئيسية"), tab == HOME, Modifier.weight(1f)) { tab = HOME }
-          BarItem(Icons.Rounded.Badge, tr("Cards", "Cartes", "بطاقاتي"), tab == CARD, Modifier.weight(1f)) { tab = CARD }
-          BarItem(Icons.Rounded.School, tr("Studies", "Études", "الدراسة"), tab == STUDIES, Modifier.weight(1f)) { tab = STUDIES }
-          BarItem(Icons.Rounded.Restaurant, tr("Meals", "Repas", "الإطعام"), tab == MEALS, Modifier.weight(1f)) { tab = MEALS }
+      Column {
+      UpdateFeedback()
+        Surface(
+          shape = RoundedCornerShape(24.dp),
+          color = MaterialTheme.colorScheme.surfaceContainer,
+          shadowElevation = 8.dp,
+          modifier = Modifier.navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
+        ) {
+          Row(Modifier.fillMaxWidth().padding(6.dp)) {
+            BarItem(Icons.Rounded.Home, tr("Home", "Accueil", "الرئيسية"), tab == HOME, Modifier.weight(1f)) { tab = HOME }
+            BarItem(Icons.Rounded.Badge, tr("Cards", "Cartes", "بطاقاتي"), tab == CARD, Modifier.weight(1f)) { tab = CARD }
+            BarItem(Icons.Rounded.School, tr("Studies", "Études", "الدراسة"), tab == STUDIES, Modifier.weight(1f)) { tab = STUDIES }
+            BarItem(Icons.Rounded.Restaurant, tr("Meals", "Repas", "الإطعام"), tab == MEALS, Modifier.weight(1f)) { tab = MEALS }
+          }
         }
       }
     },
   ) { padding ->
     PullToRefreshBox(
-      isRefreshing = isRefreshing,
-      onRefresh = refresh,
+      isRefreshing = refreshing,
+      onRefresh = { if (!refreshing) refresh() },
       modifier = Modifier.padding(padding).fillMaxSize(),
     ) {
       Column(
@@ -232,6 +247,21 @@ fun MainTabs(
     }
   }
   if (profile) ProfileSheet(base.getSuccessDataOrNull(), onDismiss = { profile = false })
+}
+
+/** The refresh arrow, spinning while a refresh is running. */
+@Composable
+private fun RefreshIcon(spinning: Boolean) {
+  if (!spinning) {
+    Icon(Icons.Rounded.Refresh, null)
+    return
+  }
+  val angle by rememberInfiniteTransition().animateFloat(
+    initialValue = 0f,
+    targetValue = 360f,
+    animationSpec = infiniteRepeatable(tween(800, easing = LinearEasing)),
+  )
+  Icon(Icons.Rounded.Refresh, null, Modifier.graphicsLayer { rotationZ = angle })
 }
 
 @Composable
@@ -442,6 +472,8 @@ private fun ProfileSheet(data: HomeScreenUIData?, onDismiss: () -> Unit) {
   val preferences = koinInject<BasePreferences>()
   val darkMode by preferences.darkMode.collectAsState()
   val language by preferences.language.collectAsState()
+  val platformUtils = koinInject<PlatformUtils>()
+  val updateAvailable by koinInject<AppUpdateCheck>().isThereAnUpdate.collectAsState()
   ModalBottomSheet(onDismissRequest = onDismiss) {
     Column(
       Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
@@ -464,6 +496,15 @@ private fun ProfileSheet(data: HomeScreenUIData?, onDismiss: () -> Unit) {
         modes.indexOf(darkMode),
         { preferences.darkMode.set(modes[it]) },
       )
+      if (updateAvailable) {
+        Button(onClick = { platformUtils.installLatestUpdate() }, modifier = Modifier.fillMaxWidth()) {
+          Text(tr("Download and install the update", "Télécharger et installer la mise à jour", "تنزيل وتثبيت التحديث"))
+        }
+      } else {
+        OutlinedButton(onClick = { platformUtils.installLatestUpdate() }, modifier = Modifier.fillMaxWidth()) {
+          Text(tr("Download the latest version", "Télécharger la dernière version", "تنزيل آخر إصدار"))
+        }
+      }
       OutlinedButton(
         onClick = {
           onDismiss()

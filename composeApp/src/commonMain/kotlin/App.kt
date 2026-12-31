@@ -1,4 +1,10 @@
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import presentation.UpdateFeedback
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,8 +42,6 @@ fun App(onReady: () -> Unit, modifier: Modifier = Modifier) {
   val preferences = koinInject<BasePreferences>()
   val revealCanvasState = rememberRevealCanvasState()
   val toasterState = rememberToasterState()
-  val appUpdateChecker = koinInject<AppUpdateCheck>()
-  val isThereAnUpdate by appUpdateChecker.isThereAnUpdate.collectAsState()
   val state = rememberConnectivityState().apply { startMonitoring() }
   val httpConnectivity = Connectivity(
     options = HttpConnectivityOptions(
@@ -59,28 +63,33 @@ fun App(onReady: () -> Unit, modifier: Modifier = Modifier) {
     },
   )
   var isThereABannerVisible by remember { mutableStateOf(false) }
-  LaunchedEffect(isThereAnUpdate, state.isConnected, httpStatus, isThereABannerVisible) {
-    isThereABannerVisible = isThereAnUpdate || !state.isConnected || httpStatus !is Connectivity.Status.Connected
+  LaunchedEffect(state.isConnected, httpStatus, isThereABannerVisible) {
+    isThereABannerVisible = !state.isConnected || httpStatus !is Connectivity.Status.Connected
   }
   AppTheme {
     RevealCanvas(revealCanvasState) {
       Column(modifier) {
         AppStateBanners(
-          newUpdate = isThereAnUpdate,
           noInternet = !state.isConnected && state.isMonitoring,
           cantReach = httpStatus !is Connectivity.Status.Connected && httpConnectivity.isMonitoring,
           modifier = Modifier.fillMaxWidth(),
         )
         Navigator(screen = if (preferences.isLoggedIn.get()) HomeScreen else LoginScreen) {
           onReady()
-          SlideTransition(
-            it,
-            modifier = if (isThereABannerVisible) {
-              Modifier.consumeWindowInsets(WindowInsets.statusBars)
-            } else {
-              Modifier
-            },
-          )
+          Box {
+            SlideTransition(
+              it,
+              modifier = if (isThereABannerVisible) {
+                Modifier.consumeWindowInsets(WindowInsets.statusBars)
+              } else {
+                Modifier
+              },
+            )
+            // the home screen places it above its navigation bar
+            if (it.lastItem == LoginScreen) {
+              UpdateFeedback(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 8.dp))
+            }
+          }
         }
       }
       Toaster(toasterState, richColors = true)
