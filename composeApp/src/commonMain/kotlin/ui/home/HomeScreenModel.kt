@@ -5,6 +5,7 @@ import cafe.adriel.voyager.core.model.screenModelScope
 import io.github.aakira.napier.Napier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -46,7 +47,8 @@ class HomeScreenModel(
     screenModelScope.launch(Dispatchers.IO) {
       _data.update {
         try {
-          RequestState.Success(getData(false))
+          // right after signing in the first download can fail once: try a second time
+          RequestState.Success(runCatching { getData(false) }.getOrElse { delay(1500); getData(false) })
         } catch (e: Exception) {
           Napier.e(tag = TAG, throwable = e) { e.stackTraceToString() }
           RequestState.Error(e)

@@ -22,6 +22,9 @@ import ui.crash.collectLogs
 import utils.PlatformUtils
 import java.io.File
 
+// the clipboard rejects very large text: keep the start, where the error is
+private const val MAX_COPIED_CHARS = 100_000
+
 class CrashActivity : ComponentActivity() {
   private val clipboardManager by lazy { getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager }
   private val platformUtils by inject<PlatformUtils>()
@@ -35,7 +38,7 @@ class CrashActivity : ComponentActivity() {
           intent.getStringExtra("exception") ?: "",
           logs = collectLogs(),
           onDumpLogs = { logs -> lifecycleScope.launch(Dispatchers.IO) { dumpLogs(logs) } },
-          onCopyLogs = { clipboardManager.setPrimaryClip(ClipData.newPlainText(null, it)) },
+          onCopyLogs = { clipboardManager.setPrimaryClip(ClipData.newPlainText(null, it.take(MAX_COPIED_CHARS))) },
           onAppRestart = {
             finishAndRemoveTask()
             startActivity(Intent(this@CrashActivity, MainActivity::class.java))

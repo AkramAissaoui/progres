@@ -101,7 +101,6 @@ import preferences.BasePreferences
 import preferences.Language
 import preferences.preference.collectAsState
 import presentation.CardType
-import presentation.ErrorScreenContent
 import presentation.StudentCard
 import presentation.StudentCardDialog
 import presentation.theme.DarkMode
@@ -301,7 +300,18 @@ fun MainTabs(
                     }
                   }
                 },
-                onError = { ErrorScreenContent(it) },
+                onError = { error ->
+              Panel {
+                Text(
+                  tr("Your data could not be loaded", "Impossible de charger vos données", "تعذر تحميل بياناتك"),
+                  fontWeight = FontWeight.Bold,
+                )
+                Text(error.message?.take(200) ?: error.toString().take(200), style = MaterialTheme.typography.labelMedium)
+                Button(onClick = { refresh(false) }, modifier = Modifier.fillMaxWidth()) {
+                  Text(tr("Try again", "Réessayer", "أعد المحاولة"))
+                }
+              }
+            },
               )
             }
           }
