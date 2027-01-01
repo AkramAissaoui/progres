@@ -6,7 +6,14 @@ import mehiz.abdallah.progres.domain.StudentCardUseCase
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -108,6 +115,7 @@ private const val TIMETABLE_SECTION = 2
 fun MainTabs(
   screenModel: HomeScreenModel,
   isRefreshing: Boolean,
+  refreshFailed: Boolean,
   onRefresh: () -> Unit,
 ) {
   var tab by rememberSaveable { mutableStateOf(HOME) }
@@ -128,11 +136,45 @@ fun MainTabs(
     loadingPlus = false
   }
   val refreshing = isRefreshing || loadingPlus
-  val refresh = {
-    loadingPlus = true
-    onRefresh()
-    refreshCount++
-    Unit
+  // Only a swipe shows the pull circle; the button just spins its own arrow.
+  var pulled by remember { mutableStateOf(false) }
+  var requested by remember { mutableStateOf(false) }
+  var lastSuccess by remember { mutableStateOf<TimeMark?>(null) }
+  var notice by remember { mutableStateOf<RefreshNotice?>(null) }
+  var noticeCount by remember { mutableStateOf(0) }
+  var shine by remember { mutableStateOf(0) }
+  val refresh = { fromSwipe: Boolean ->
+    val tooSoon = lastSuccess?.let { it.elapsedNow() < 15.seconds } == true
+    when {
+      refreshing -> {}
+      tooSoon -> {
+        notice = RefreshNotice.TOO_SOON
+        noticeCount++
+        shine++
+      }
+      else -> {
+        pulled = fromSwipe
+        requested = true
+        notice = null
+        loadingPlus = true
+        onRefresh()
+        refreshCount++
+      }
+    }
+  }
+  LaunchedEffect(refreshing) {
+    if (refreshing || !requested) return@LaunchedEffect
+    requested = false
+    pulled = false
+    if (!refreshFailed && plus?.failed != true) {
+      lastSuccess = TimeSource.Monotonic.markNow()
+      notice = RefreshNotice.DONE
+      noticeCount++
+    }
+  }
+  LaunchedEffect(noticeCount) {
+    delay(2500)
+    notice = null
   }
 
   var simulator by remember { mutableStateOf(false) }
@@ -157,9 +199,10 @@ fun MainTabs(
           },
           style = MaterialTheme.typography.headlineSmall,
           fontWeight = FontWeight.Bold,
-          modifier = Modifier.weight(1f),
+          maxLines = 1,
         )
-        SquareButton(onClick = { if (!refreshing) refresh() }) { RefreshIcon(refreshing) }
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { notice?.let { NoticePill(it) } }
+        SquareButton(onClick = { refresh(false) }) { RefreshIcon(refreshing) }
         SquareButton(onClick = { notifications = true }) { Icon(Icons.Rounded.Notifications, null) }
         SquareButton(onClick = { profile = true }) {
           val name = if (isArabic()) card?.individualFirstNameArabic else card?.individualFirstNameLatin
@@ -187,8 +230,8 @@ fun MainTabs(
     },
   ) { padding ->
     PullToRefreshBox(
-      isRefreshing = refreshing,
-      onRefresh = { if (!refreshing) refresh() },
+      isRefreshing = pulled && refreshing,
+      onRefresh = { refresh(true) },
       modifier = Modifier.padding(padding).fillMaxSize(),
     ) {
       Column(
@@ -215,6 +258,8 @@ fun MainTabs(
                     it,
                     loaded ?: PlusData(),
                     modules.generalAverage(),
+                    refreshing = refreshing,
+                    shine = shine,
                     onCards = { tab = CARD },
                     onSimulator = { simulator = true },
                     onStudies = { target ->
@@ -262,6 +307,66 @@ fun MainTabs(
   if (profile) ProfileSheet(base.getSuccessDataOrNull(), onDismiss = { profile = false })
 }
 
+private enum class RefreshNotice { DONE, TOO_SOON }
+
+@Composable
+private fun NoticePill(notice: RefreshNotice) {
+  val done = notice == RefreshNotice.DONE
+  Text(
+    if (done) {
+      tr("Data updated", "Données à jour", "تم تحديث البيانات بنجاح")
+    } else {
+      tr("Just updated, wait a few seconds", "Déjà à jour, patientez un peu", "البيانات محدّثة للتو، انتظر بضع ثوانٍ")
+    },
+    style = MaterialTheme.typography.labelSmall,
+    fontWeight = FontWeight.Bold,
+    maxLines = 2,
+    color = if (done) Color.White else MaterialTheme.colorScheme.inverseOnSurface,
+    modifier = Modifier
+      .clip(RoundedCornerShape(12.dp))
+      .background(if (done) Color(0xFF046C4E) else MaterialTheme.colorScheme.inverseSurface)
+      .padding(horizontal = 10.dp, vertical = 8.dp),
+  )
+}
+
+@Composable
+private fun loadingSweep(): Float {
+  val value by rememberInfiniteTransition().animateFloat(
+    initialValue = 0f,
+    targetValue = 1f,
+    animationSpec = infiniteRepeatable(tween(900)),
+  )
+  return value
+}
+
+/** A band of light that crosses the card once each time [count] goes up. */
+@Composable
+private fun Modifier.shine(count: Int): Modifier {
+  val position = remember { Animatable(1f) }
+  var seen by remember { mutableStateOf(count) }
+  LaunchedEffect(count) {
+    if (count == seen) return@LaunchedEffect
+    seen = count
+    position.snapTo(0f)
+    position.animateTo(1f, tween(900))
+  }
+  return drawWithContent {
+    drawContent()
+    val p = position.value
+    if (p < 1f) {
+      val band = size.width * .35f
+      val x = -band + (size.width + 2 * band) * p
+      drawRect(
+        Brush.linearGradient(
+          listOf(Color.Transparent, Color.White.copy(alpha = .22f), Color.Transparent),
+          start = Offset(x - band, 0f),
+          end = Offset(x + band, size.height * .5f),
+        ),
+      )
+    }
+  }
+}
+
 /** The refresh arrow, spinning while a refresh is running. */
 @Composable
 private fun RefreshIcon(spinning: Boolean) {
@@ -295,6 +400,8 @@ private fun HomePage(
   data: HomeScreenUIData,
   plus: PlusData,
   average: Double?,
+  refreshing: Boolean,
+  shine: Int,
   onCards: () -> Unit,
   onSimulator: () -> Unit,
   onStudies: (Int) -> Unit,
@@ -335,10 +442,13 @@ private fun HomePage(
       .clip(RoundedCornerShape(28.dp))
       .background(Brush.linearGradient(listOf(Color(0xFF04573F), Color(0xFF0A8A66))))
       .clickable { onStudies(TIMETABLE_SECTION) }
+      .shine(shine)
       .padding(20.dp),
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     val progress = if (today.isEmpty()) 0f else done.toFloat() / today.size
+    // While refreshing, the ring and the bar fill up again and again.
+    val shown = if (refreshing) loadingSweep() else progress
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
       Column(Modifier.weight(1f)) {
         Text(
@@ -358,7 +468,7 @@ private fun HomePage(
       }
       Box(contentAlignment = Alignment.Center) {
         CircularProgressIndicator(
-          progress = { progress },
+          progress = { shown },
           color = Color.White,
           trackColor = Color.White.copy(alpha = .25f),
           strokeWidth = 6.dp,
@@ -368,7 +478,7 @@ private fun HomePage(
       }
     }
     LinearProgressIndicator(
-      progress = { progress },
+      progress = { shown },
       color = Color.White,
       trackColor = Color.White.copy(alpha = .25f),
       drawStopIndicator = {},

@@ -127,6 +127,7 @@ object HomeScreen : Screen {
     val accountUseCase = koinInject<AccountUseCase>()
     val screenModel = koinScreenModel<HomeScreenModel>()
     var isRefreshing by remember { mutableStateOf(false) }
+    var refreshFailed by remember { mutableStateOf(false) }
     val toasterState = koinInject<ToasterState>()
     LaunchedEffect(Unit) {
       screenModel.screenModelScope.launch(Dispatchers.IO) {
@@ -146,12 +147,15 @@ object HomeScreen : Screen {
     MainTabs(
       screenModel = screenModel,
       isRefreshing = isRefreshing,
+      refreshFailed = refreshFailed,
       onRefresh = {
         isRefreshing = true
+        refreshFailed = false
         screenModel.screenModelScope.launch(Dispatchers.IO) {
           try {
             screenModel.refresh()
           } catch (e: Exception) {
+            refreshFailed = true
             if (!e.isNetworkError) FirebaseUtils.reportException(e)
             toasterState.show(errorToast(e.message ?: e.toString()))
           }
