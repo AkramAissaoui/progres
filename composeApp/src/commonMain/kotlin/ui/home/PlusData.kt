@@ -10,6 +10,7 @@ import mehiz.abdallah.progres.domain.ExamGradeUseCase
 import mehiz.abdallah.progres.domain.ExamScheduleUseCase
 import mehiz.abdallah.progres.domain.SubjectScheduleUseCase
 import mehiz.abdallah.progres.domain.SubjectUseCase
+import mehiz.abdallah.progres.domain.TranscriptUseCase
 import mehiz.abdallah.progres.domain.models.CCGradeModel
 import mehiz.abdallah.progres.domain.models.ExamGradeModel
 import mehiz.abdallah.progres.domain.models.ExamScheduleModel
@@ -43,6 +44,8 @@ data class PlusData(
   val classes: List<SubjectScheduleModel> = emptyList(),
   val examDates: List<ExamScheduleModel> = emptyList(),
   val failed: Boolean = false,
+  /** Average of the most recent published transcript. */
+  val officialAverage: Double? = null,
 ) {
   val publishedMarks = exams.count { it.grade != null } + cc.count { it.grade != null }
   val expectedMarks = exams.size + cc.size
@@ -55,6 +58,7 @@ class PlusSources(
   private val subjects: SubjectUseCase,
   private val classes: SubjectScheduleUseCase,
   private val examDates: ExamScheduleUseCase,
+  private val transcripts: TranscriptUseCase,
 ) {
   /** Loads the current semester. A source that fails leaves its list empty. */
   suspend fun load(refresh: Boolean): PlusData {
@@ -74,6 +78,10 @@ class PlusSources(
       val subjectsLoad = async { attempt { subjects.getAllSubjects(refresh, false) } }
       val classesLoad = async { attempt { classes.getAllSubjectsSchedule(refresh, false) } }
       val datesLoad = async { attempt { examDates.getExamSchedules(refresh, false) } }
+      val transcriptsLoad = async {
+        // no published transcript is normal, so a failure here is not reported
+        runCatching { transcripts.getAllTranscripts(refresh, false) }.getOrDefault(emptyList())
+      }
       val allExams = examsLoad.await()
       // The newest semester that has exam entries.
       val current = allExams.maxByOrNull { it.period.id }?.period
@@ -91,6 +99,7 @@ class PlusSources(
           allClasses.filter { it.period?.academicYearId == current?.academicYearId }
         },
         examDates = allDates.filter { it.period.id == current?.id }.sortedBy { it.examDate },
+        officialAverage = transcriptsLoad.await().filter { it.average != null }.maxByOrNull { it.period.id }?.average,
         failed = failed,
       )
     }

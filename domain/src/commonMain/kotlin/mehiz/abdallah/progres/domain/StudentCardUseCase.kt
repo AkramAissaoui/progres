@@ -22,6 +22,7 @@ class StudentCardUseCase(
   private val userAuthUseCase: UserAuthUseCase,
 ) {
   val photoReport get() = api.photoReport
+  val lastResponseMs get() = api.lastResponseMs
 
   private var photoRetried = false
   private val cardsLock = Mutex()

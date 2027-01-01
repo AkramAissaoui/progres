@@ -123,8 +123,9 @@ fun MainTabs(
   val base by screenModel.data.collectAsState()
 
   val sources = PlusSources(
-    koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
+    koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
   )
+  val cardUseCase = koinInject<StudentCardUseCase>()
   var refreshCount by remember { mutableStateOf(0) }
   var plus by remember { mutableStateOf<PlusData?>(null) }
   var modules by remember { mutableStateOf(SimulatorStore.modules) }
@@ -260,6 +261,8 @@ fun MainTabs(
                     modules.generalAverage(),
                     refreshing = refreshing,
                     shine = shine,
+                    responseMs = cardUseCase.lastResponseMs,
+                    onRefresh = { refresh(false) },
                     onCards = { tab = CARD },
                     onSimulator = { simulator = true },
                     onStudies = { target ->
@@ -329,44 +332,6 @@ private fun NoticePill(notice: RefreshNotice) {
   )
 }
 
-@Composable
-private fun loadingSweep(): Float {
-  val value by rememberInfiniteTransition().animateFloat(
-    initialValue = 0f,
-    targetValue = 1f,
-    animationSpec = infiniteRepeatable(tween(900)),
-  )
-  return value
-}
-
-/** A band of light that crosses the card once each time [count] goes up. */
-@Composable
-private fun Modifier.shine(count: Int): Modifier {
-  val position = remember { Animatable(1f) }
-  var seen by remember { mutableStateOf(count) }
-  LaunchedEffect(count) {
-    if (count == seen) return@LaunchedEffect
-    seen = count
-    position.snapTo(0f)
-    position.animateTo(1f, tween(900))
-  }
-  return drawWithContent {
-    drawContent()
-    val p = position.value
-    if (p < 1f) {
-      val band = size.width * .35f
-      val x = -band + (size.width + 2 * band) * p
-      drawRect(
-        Brush.linearGradient(
-          listOf(Color.Transparent, Color.White.copy(alpha = .22f), Color.Transparent),
-          start = Offset(x - band, 0f),
-          end = Offset(x + band, size.height * .5f),
-        ),
-      )
-    }
-  }
-}
-
 /** The refresh arrow, spinning while a refresh is running. */
 @Composable
 private fun RefreshIcon(spinning: Boolean) {
@@ -394,179 +359,6 @@ private fun BarItem(icon: ImageVector, label: String, selected: Boolean, modifie
     Text(label, color = color, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, maxLines = 1)
   }
 }
-
-@Composable
-private fun HomePage(
-  data: HomeScreenUIData,
-  plus: PlusData,
-  average: Double?,
-  refreshing: Boolean,
-  shine: Int,
-  onCards: () -> Unit,
-  onSimulator: () -> Unit,
-  onStudies: (Int) -> Unit,
-  onMeals: () -> Unit,
-) {
-  val arabic = isArabic()
-  val card = data.studentCard
-  val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
-  val time = LocalTime(now.hour, now.minute)
-  val today = plus.classes.filter { it.day == now.dayOfWeek }.sortedBy { it.hourlyRangeStart }
-  // A class counts as done once its end time has passed.
-  val done = today.count { item -> item.hourlyRangeEnd?.let { it <= time } == true }
-  val next = today.firstOrNull { item -> item.hourlyRangeStart?.let { it > time } == true }
-    ?: (1..7).firstNotNullOfOrNull { offset ->
-      val day = kotlinx.datetime.DayOfWeek.entries[(now.dayOfWeek.ordinal + offset) % 7]
-      plus.classes.filter { it.day == day }.minByOrNull { it.hourlyRangeStart ?: LocalTime(23, 59) }
-    }
-
-  Row(verticalAlignment = Alignment.CenterVertically) {
-    Column(Modifier.weight(1f)) {
-      Text(
-        tr("Good day", "Bonjour", "طاب يومك") + " • " + dayName(now.dayOfWeek) + " " + now.date.short(),
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
-      Text(
-        if (arabic) card.individualFirstNameArabic else card.individualFirstNameLatin,
-        style = MaterialTheme.typography.headlineSmall,
-        fontWeight = FontWeight.Bold,
-      )
-    }
-    Pill(card.academicYearString)
-  }
-
-  Column(
-    Modifier
-      .fillMaxWidth()
-      .clip(RoundedCornerShape(28.dp))
-      .background(Brush.linearGradient(listOf(Color(0xFF04573F), Color(0xFF0A8A66))))
-      .clickable { onStudies(TIMETABLE_SECTION) }
-      .shine(shine)
-      .padding(20.dp),
-    verticalArrangement = Arrangement.spacedBy(10.dp),
-  ) {
-    val progress = if (today.isEmpty()) 0f else done.toFloat() / today.size
-    // While refreshing, the ring and the bar fill up again and again.
-    val shown = if (refreshing) loadingSweep() else progress
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-      Column(Modifier.weight(1f)) {
-        Text(
-          when {
-            today.isEmpty() -> tr("No classes today", "Pas de cours aujourd'hui", "لا توجد حصص اليوم")
-            done == today.size -> tr("Classes finished!", "Cours terminés !", "أنهيت حصص اليوم!")
-            else -> tr("Today at university", "Vos cours du jour", "حصص اليوم")
-          },
-          color = Color.White,
-          style = MaterialTheme.typography.titleLarge,
-          fontWeight = FontWeight.Bold,
-        )
-        Text(
-          tr("Done", "Terminés", "أتممت") + " $done / ${today.size}",
-          color = Color.White.copy(alpha = .85f),
-        )
-      }
-      Box(contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(
-          progress = { shown },
-          color = Color.White,
-          trackColor = Color.White.copy(alpha = .25f),
-          strokeWidth = 6.dp,
-          modifier = Modifier.size(68.dp),
-        )
-        Text("${(progress * 100).toInt()}%", color = Color.White, fontWeight = FontWeight.Bold)
-      }
-    }
-    LinearProgressIndicator(
-      progress = { shown },
-      color = Color.White,
-      trackColor = Color.White.copy(alpha = .25f),
-      drawStopIndicator = {},
-      modifier = Modifier.fillMaxWidth(),
-    )
-    Text(
-      tr("View timetable", "Voir l'emploi du temps", "عرض التوقيت"),
-      color = Color(0xFF04573F),
-      fontWeight = FontWeight.Bold,
-      modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(Color.White).padding(horizontal = 20.dp, vertical = 10.dp),
-    )
-  }
-
-  Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-    Tile(Icons.Rounded.Badge, tr("My cards", "Mes cartes", "بطاقاتي"), Mint, Modifier.weight(1f), onCards)
-    Tile(Icons.Rounded.Calculate, tr("Simulator", "Simulateur", "المحاكي"), Sky, Modifier.weight(1f), onSimulator)
-    Tile(Icons.Rounded.School, tr("Marks", "Notes", "النقاط"), Lavender, Modifier.weight(1f)) { onStudies(NOTES_SECTION) }
-  }
-
-  SectionTitle(tr("Up next", "Au programme", "برنامج اليوم"), tr("View all", "Tout voir", "عرض الكل")) {
-    onStudies(TIMETABLE_SECTION)
-  }
-  Panel {
-    Row(
-      Modifier.fillMaxWidth().clickable { onStudies(TIMETABLE_SECTION) },
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-      IconBox(Icons.Rounded.School, Mint)
-      Column(Modifier.weight(1f)) {
-        Text(
-          next?.let { if (arabic) it.subjectStringArabic else it.subjectStringLatin }
-            ?: tr("No class found", "Aucun cours trouvé", "لا توجد حصص"),
-          fontWeight = FontWeight.Bold,
-        )
-        if (next != null) {
-          Text(
-            listOfNotNull(next.day?.let { dayName(it) }, next.ap, next.locationDesignation).joinToString(" • "),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-        }
-      }
-      next?.hourlyRangeStart?.let { Pill(it.formatHHmm()) }
-    }
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))
-    Row(
-      Modifier.fillMaxWidth().clickable(onClick = onMeals),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-      IconBox(Icons.Rounded.Restaurant, Amber)
-      Column(Modifier.weight(1f)) {
-        Text(tr("Meal booking", "Réservation des repas", "حجوزات الإطعام"), fontWeight = FontWeight.Bold)
-        Text(
-          tr("In the official WebEtu app", "Dans l'application WebEtu officielle", "في تطبيق WebEtu الرسمي"),
-          style = MaterialTheme.typography.labelMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-      }
-    }
-  }
-
-  SectionTitle(tr("Academic record", "Parcours académique", "المسار الأكاديمي"))
-  Panel {
-    Row {
-      Column(Modifier.weight(1f).clickable(onClick = onSimulator)) {
-        Text(tr("Expected average", "Moyenne prévue", "المعدل المتوقع"), style = MaterialTheme.typography.labelMedium)
-        Text(average?.mark() ?: "—", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-      }
-      Column(Modifier.weight(1f).clickable { onStudies(NOTES_SECTION) }) {
-        Text(tr("Published marks", "Notes publiées", "النقاط المنشورة"), style = MaterialTheme.typography.labelMedium)
-        Text(
-          "${plus.publishedMarks} / ${plus.expectedMarks}",
-          style = MaterialTheme.typography.headlineSmall,
-          fontWeight = FontWeight.Bold,
-        )
-        Text(
-          "${plus.exams.size} " + tr("exams", "examens", "امتحان") + tr(", ", ", ", "، ") + "${plus.cc.size} CC",
-          style = MaterialTheme.typography.labelSmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-      }
-    }
-  }
-}
-
-private fun LocalDate.short() = "$dayOfMonth/$monthNumber"
 
 @Composable
 private fun MealsPage() {

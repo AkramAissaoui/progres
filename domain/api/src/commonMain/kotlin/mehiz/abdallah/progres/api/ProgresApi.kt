@@ -36,6 +36,7 @@ import mehiz.abdallah.progres.api.dto.TransportStateDto
 import mehiz.abdallah.progres.api.dto.UserAuthDto
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
+import kotlin.time.TimeSource
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -49,10 +50,16 @@ class ProgresApi(
   /** Returns a new token in place of a rejected one, or null when it can't. */
   var renewToken: (suspend (rejected: String) -> String?)? = null
 
+  /** How long the server took to answer the last request, in milliseconds. */
+  var lastResponseMs: Long? = null
+    private set
+
   init {
     // the server can end a session before its expiration date: sign in again and repeat the request once
     client.plugin(HttpSend).intercept { request ->
+      val started = TimeSource.Monotonic.markNow()
       val call = execute(request)
+      lastResponseMs = started.elapsedNow().inWholeMilliseconds
       val rejected = request.headers["authorization"]
       if (call.response.status != HttpStatusCode.Unauthorized || rejected == null) return@intercept call
       val token = renewToken?.invoke(rejected) ?: return@intercept call
