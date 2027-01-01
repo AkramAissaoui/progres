@@ -1,11 +1,16 @@
 package mehiz.abdallah.progres.domain
 
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import mehiz.abdallah.progres.api.ProgresApi
 import mehiz.abdallah.progres.data.daos.AcademicPeriodDao
 import mehiz.abdallah.progres.data.db.AcademicPeriodTable
 import mehiz.abdallah.progres.domain.models.AcademicPeriodModel
 import mehiz.abdallah.progres.domain.models.toModel
 import mehiz.abdallah.progres.domain.models.toTable
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 class AcademicPeriodUseCase(
   private val api: ProgresApi,
@@ -21,7 +26,19 @@ class AcademicPeriodUseCase(
     }.maxByOrNull { it.id }
   }
 
+  private val lock = Mutex()
+  private var fetched: TimeMark? = null
+
   suspend fun getAcademicPeriods(refresh: Boolean, propagateRefresh: Boolean): List<AcademicPeriodModel> {
+    if (!refresh) return loadPeriods(false, propagateRefresh)
+    // one refresh asks for the periods many times: download them only once
+    return lock.withLock {
+      val recent = fetched?.let { it.elapsedNow() < 30.seconds } == true
+      loadPeriods(!recent, propagateRefresh).also { if (!recent) fetched = TimeSource.Monotonic.markNow() }
+    }
+  }
+
+  private suspend fun loadPeriods(refresh: Boolean, propagateRefresh: Boolean): List<AcademicPeriodModel> {
     academicPeriodDao.getAllAcademicPeriods().let {
       if (it.isNotEmpty() && !refresh) return it.map { it.toModel() }
     }

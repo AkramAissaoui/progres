@@ -66,6 +66,10 @@ class ProgresApi(
     return if (!request.status.isSuccess()) throw Exception(request.bodyAsText()) else request.body()
   }
 
+  /** What the server last answered to the photo request, shown when there is no photo. */
+  var photoReport: String? = null
+    private set
+
   // The server may answer with base64 text (possibly quoted, wrapped or a data URI) or with the image itself
   @OptIn(ExperimentalEncodingApi::class)
   suspend fun getStudentPhoto(uuid: Uuid, token: String): ByteArray? {
@@ -75,8 +79,10 @@ class ProgresApi(
         accept(ContentType.Any)
       }
     }
-    if (!request.status.isSuccess()) return null
     val bytes: ByteArray = request.body()
+    val start = bytes.decodeToString(0, minOf(bytes.size, 60)).filter { it.code in 32..126 }
+    photoReport = "HTTP ${request.status.value} · ${request.headers["Content-Type"]} · ${bytes.size} B · $start"
+    if (!request.status.isSuccess()) return null
     if (bytes.isImage()) return bytes
     val text = bytes.decodeToString()
       .substringAfter("base64,")

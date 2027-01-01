@@ -1,5 +1,7 @@
 package mehiz.abdallah.progres.domain
 
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import mehiz.abdallah.progres.api.ProgresApi
 import mehiz.abdallah.progres.data.daos.IndividualInfoDao
 import mehiz.abdallah.progres.data.daos.StudentCardDao
@@ -7,6 +9,9 @@ import mehiz.abdallah.progres.domain.models.IndividualInfoModel
 import mehiz.abdallah.progres.domain.models.StudentCardModel
 import mehiz.abdallah.progres.domain.models.toModel
 import mehiz.abdallah.progres.domain.models.toTable
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -16,12 +21,29 @@ class StudentCardUseCase(
   private val individualInfoDao: IndividualInfoDao,
   private val userAuthUseCase: UserAuthUseCase,
 ) {
+  val photoReport get() = api.photoReport
+
+  private var photoRetried = false
+  private val cardsLock = Mutex()
+  private var cardsFetched: TimeMark? = null
+
   suspend fun getLatestStudentPhoto(refresh: Boolean): ByteArray? {
     return getLatestStudentCard(refresh).photo
   }
 
   @OptIn(ExperimentalUuidApi::class)
-  suspend fun getAllStudentCards(refresh: Boolean): List<StudentCardModel> {
+  suspend fun getAllStudentCards(refresh: Boolean): List<StudentCardModel> = if (!refresh) {
+    loadStudentCards(false)
+  } else {
+    // one refresh asks for the cards many times: download them only once
+    cardsLock.withLock {
+      val recent = cardsFetched?.let { it.elapsedNow() < 30.seconds } == true
+      loadStudentCards(!recent).also { if (!recent) cardsFetched = TimeSource.Monotonic.markNow() }
+    }
+  }
+
+  @OptIn(ExperimentalUuidApi::class)
+  private suspend fun loadStudentCards(refresh: Boolean): List<StudentCardModel> {
     studentCardDao.getAllStudentCards().let {
       val individual = getIndividualInfo(false)
       if (it.isNotEmpty() && !refresh) {
@@ -60,7 +82,9 @@ class StudentCardUseCase(
     individualInfoDao.getIndividualInfo()?.let {
       if (!refresh) {
         // a photo that failed to download must not stay missing
-        if (it.photo != null) return it.toModel()
+        // retried once per run, so a missing photo doesn't slow every screen
+        if (it.photo != null || photoRetried) return it.toModel()
+        photoRetried = true
         val photo = runCatching {
           api.getStudentPhoto(uuid = Uuid.parse(it.uuid), token = userAuthUseCase.getToken())
         }.getOrNull() ?: return it.toModel()

@@ -1,6 +1,11 @@
 package ui.home
 
 import AppUpdateCheck
+import UpdateStatus
+import mehiz.abdallah.progres.domain.StudentCardUseCase
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -220,6 +225,14 @@ fun MainTabs(
                   )
                 } else {
                   CardTab(it)
+                  if (it.studentCard.photo == null) {
+                    val report = koinInject<StudentCardUseCase>().photoReport
+                    Text(
+                      tr("Photo not received", "Photo non reçue", "لم يتم استلام الصورة") + ": " + (report ?: "—"),
+                      style = MaterialTheme.typography.labelSmall,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                  }
                 }
               }
             },
@@ -473,7 +486,10 @@ private fun ProfileSheet(data: HomeScreenUIData?, onDismiss: () -> Unit) {
   val darkMode by preferences.darkMode.collectAsState()
   val language by preferences.language.collectAsState()
   val platformUtils = koinInject<PlatformUtils>()
-  val updateAvailable by koinInject<AppUpdateCheck>().isThereAnUpdate.collectAsState()
+  val checker = koinInject<AppUpdateCheck>()
+  val updateStatus by checker.status.collectAsState()
+  val scope = rememberCoroutineScope()
+  LaunchedEffect(Unit) { withContext(Dispatchers.IO) { checker.check() } }
   ModalBottomSheet(onDismissRequest = onDismiss) {
     Column(
       Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
@@ -496,13 +512,27 @@ private fun ProfileSheet(data: HomeScreenUIData?, onDismiss: () -> Unit) {
         modes.indexOf(darkMode),
         { preferences.darkMode.set(modes[it]) },
       )
-      if (updateAvailable) {
-        Button(onClick = { platformUtils.installLatestUpdate() }, modifier = Modifier.fillMaxWidth()) {
+      when (updateStatus) {
+        UpdateStatus.Available -> Button(onClick = { platformUtils.installLatestUpdate() }, modifier = Modifier.fillMaxWidth()) {
           Text(tr("Download and install the update", "Télécharger et installer la mise à jour", "تنزيل وتثبيت التحديث"))
         }
-      } else {
-        OutlinedButton(onClick = { platformUtils.installLatestUpdate() }, modifier = Modifier.fillMaxWidth()) {
-          Text(tr("Download the latest version", "Télécharger la dernière version", "تنزيل آخر إصدار"))
+        UpdateStatus.UpToDate -> Row(
+          Modifier.fillMaxWidth(),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        ) {
+          Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
+          Text(tr("The app is up to date", "L'application est à jour", "التطبيق محدث"), fontWeight = FontWeight.Bold)
+        }
+        UpdateStatus.Checking -> Text(
+          tr("Checking for updates…", "Recherche de mises à jour…", "جارٍ البحث عن تحديثات…"),
+          modifier = Modifier.align(Alignment.CenterHorizontally),
+        )
+        UpdateStatus.Unknown -> Button(
+          onClick = { scope.launch(Dispatchers.IO) { checker.check() } },
+          modifier = Modifier.fillMaxWidth(),
+        ) {
+          Text(tr("Check for updates", "Vérifier les mises à jour", "التحقق من التحديثات"))
         }
       }
       OutlinedButton(

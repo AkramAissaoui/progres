@@ -27,21 +27,27 @@ class AppUpdateCheck(
   private val _isThereAnUpdate = MutableStateFlow(false)
   val isThereAnUpdate = _isThereAnUpdate.asStateFlow()
 
+  private val _status = MutableStateFlow(UpdateStatus.Checking)
+  val status = _status.asStateFlow()
+
   init {
-    // Tbh, i am not interested in a more sophisticated approach
-    GlobalScope.launch(Dispatchers.IO) {
+    GlobalScope.launch(Dispatchers.IO) { check() }
+  }
+
+  suspend fun check() {
+    _status.update { UpdateStatus.Checking }
+    val result = try {
       val url = "https://api.github.com/repos/$owner/$repo/releases/latest"
-      _isThereAnUpdate.update {
-        try {
-          val response = client.get(url)
-          val latestRelease = response.body<GitHubRelease>()
-          println("Latest release: ${latestRelease.tagName}")
-          latestRelease.tagName != currentTag
-        } catch (e: Exception) {
-          e.printStackTrace()
-          false
-        }
-      }
+      val latestRelease = client.get(url).body<GitHubRelease>()
+      println("Latest release: ${latestRelease.tagName}")
+      if (latestRelease.tagName != currentTag) UpdateStatus.Available else UpdateStatus.UpToDate
+    } catch (e: Exception) {
+      e.printStackTrace()
+      UpdateStatus.Unknown
     }
+    _status.update { result }
+    if (result != UpdateStatus.Unknown) _isThereAnUpdate.update { result == UpdateStatus.Available }
   }
 }
+
+enum class UpdateStatus { Checking, Available, UpToDate, Unknown }

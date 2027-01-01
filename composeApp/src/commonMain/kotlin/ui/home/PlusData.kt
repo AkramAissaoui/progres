@@ -1,5 +1,7 @@
 package ui.home
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import androidx.compose.runtime.Composable
 import dev.icerock.moko.resources.compose.stringResource
 import mehiz.abdallah.progres.domain.AcademicPeriodUseCase
@@ -66,25 +68,32 @@ class PlusSources(
     }
 
     attempt { periods.getAcademicPeriods(refresh, refresh) }
-    val allExams = attempt { exams.getExamGrades(refresh, false) }
-    // The newest semester that has exam entries.
-    val current = allExams.maxByOrNull { it.period.id }?.period
-    val allCC = attempt { cc.getAllCCGrades(refresh) }
-    val allSubjects = attempt { subjects.getAllSubjects(refresh, false) }
-    val allClasses = attempt { classes.getAllSubjectsSchedule(refresh, false) }
-    val allDates = attempt { examDates.getExamSchedules(refresh, false) }
+    return coroutineScope {
+      val examsLoad = async { attempt { exams.getExamGrades(refresh, false) } }
+      val ccLoad = async { attempt { cc.getAllCCGrades(refresh) } }
+      val subjectsLoad = async { attempt { subjects.getAllSubjects(refresh, false) } }
+      val classesLoad = async { attempt { classes.getAllSubjectsSchedule(refresh, false) } }
+      val datesLoad = async { attempt { examDates.getExamSchedules(refresh, false) } }
+      val allExams = examsLoad.await()
+      // The newest semester that has exam entries.
+      val current = allExams.maxByOrNull { it.period.id }?.period
+      val allCC = ccLoad.await()
+      val allSubjects = subjectsLoad.await()
+      val allClasses = classesLoad.await()
+      val allDates = datesLoad.await()
 
-    val semesterClasses = allClasses.filter { it.period?.id == current?.id }
-    return PlusData(
-      exams = allExams.filter { it.period.id == current?.id },
-      cc = allCC.filter { it.period.id == current?.id },
-      subjects = allSubjects.filter { it.period.id == current?.id },
-      classes = semesterClasses.ifEmpty {
-        allClasses.filter { it.period?.academicYearId == current?.academicYearId }
-      },
-      examDates = allDates.filter { it.period.id == current?.id }.sortedBy { it.examDate },
-      failed = failed,
-    )
+      val semesterClasses = allClasses.filter { it.period?.id == current?.id }
+      PlusData(
+        exams = allExams.filter { it.period.id == current?.id },
+        cc = allCC.filter { it.period.id == current?.id },
+        subjects = allSubjects.filter { it.period.id == current?.id },
+        classes = semesterClasses.ifEmpty {
+          allClasses.filter { it.period?.academicYearId == current?.academicYearId }
+        },
+        examDates = allDates.filter { it.period.id == current?.id }.sortedBy { it.examDate },
+        failed = failed,
+      )
+    }
   }
 }
 
