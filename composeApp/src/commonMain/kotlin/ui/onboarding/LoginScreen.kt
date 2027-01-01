@@ -1,7 +1,5 @@
 package ui.onboarding
 
-import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,9 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.DateRange
-import androidx.compose.material.icons.outlined.Key
-import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -31,11 +26,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,12 +46,32 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.rounded.School
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import kotlinx.coroutines.delay
+import ui.home.Panel
+import ui.home.tr
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
-import com.dokar.sonner.Toast
-import com.dokar.sonner.ToastType
-import com.dokar.sonner.ToasterState
 import dev.icerock.moko.resources.compose.stringResource
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.DelicateCoroutinesApi
@@ -72,19 +85,14 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import mehiz.abdallah.progres.domain.UserAuthUseCase
 import mehiz.abdallah.progres.i18n.MR
-import org.jetbrains.compose.resources.painterResource
 import org.koin.compose.koinInject
 import preferences.BasePreferences
 import preferences.Language
 import preferences.preference.collectAsState
 import presentation.WheelNumberPicker
-import presentation.preferences.PreferenceFooter
-import progres.composeapp.generated.resources.Res
-import progres.composeapp.generated.resources.app_icon
 import ui.home.HomeScreen
 import utils.CredentialManager
 import utils.FirebaseUtils
-import utils.PlatformUtils
 
 internal const val BAC_BEGINNING_YEAR = 1970
 
@@ -115,183 +123,220 @@ fun LoginScreen(
 ) {
   val scope = rememberCoroutineScope()
   val credentialManager = koinInject<CredentialManager>()
-  val platformUtils = koinInject<PlatformUtils>()
   val preferences = koinInject<BasePreferences>()
-  val toaster = koinInject<ToasterState>()
-  var id by rememberSaveable { mutableStateOf("") }
-  var year by remember { mutableStateOf("") }
+  var number by rememberSaveable { mutableStateOf("") }
   var password by rememberSaveable { mutableStateOf("") }
-  var isLoadingIndicatorShown by remember { mutableStateOf(false) }
+  var isLoading by remember { mutableStateOf(false) }
+  var isPasswordVisible by remember { mutableStateOf(false) }
+  var error by remember { mutableStateOf<String?>(null) }
+  // Saveable: changing the language restarts the screen, and the confirmation must survive that.
+  var languageChanged by rememberSaveable { mutableStateOf(false) }
   val updatedOnLoginPress by rememberUpdatedState(onLoginPress)
+  val wrongLogin = tr("Wrong number or password", "Numéro ou mot de passe incorrect", "رقم التسجيل أو كلمة المرور خاطئة")
+  val noServer = tr("Could not reach PROGRES. Try again.", "PROGRES ne répond pas. Réessayez.", "تعذر الاتصال بـ PROGRES. حاول مجددا.")
+  val emptyFields = tr(
+    "Enter your registration number and password",
+    "Saisissez le numéro d'inscription et le mot de passe",
+    "أدخل رقم التسجيل وكلمة المرور",
+  )
+  val explain = { e: Exception -> if (e.message?.contains("incorrect", ignoreCase = true) == true) wrongLogin else noServer }
+
   LaunchedEffect(Unit) {
     credentialManager.signIn()?.let {
-      year = it.first.substring(0..3)
-      id = it.first.substring(4)
+      number = it.first
       password = it.second
       try {
-        isLoadingIndicatorShown = true
+        isLoading = true
         updatedOnLoginPress(it.first, it.second)
       } catch (e: Exception) {
         FirebaseUtils.reportException(e)
-        isLoadingIndicatorShown = false
+        error = explain(e)
+        isLoading = false
       }
     }
   }
-  Scaffold(
-    modifier = modifier.fillMaxSize(),
-    topBar = {
-      TopAppBar(
-        title = {},
-        actions = {
-          var showLanguageDropDown by remember { mutableStateOf(false) }
-          val locale by preferences.language.collectAsState()
-          IconButton(
-            onClick = { showLanguageDropDown = true },
-          ) { Icon(Icons.Outlined.Translate, "change language") }
-          DropdownMenu(
-            expanded = showLanguageDropDown,
-            onDismissRequest = { showLanguageDropDown = false },
+  LaunchedEffect(error, languageChanged) {
+    if (error == null && !languageChanged) return@LaunchedEffect
+    delay(3500)
+    error = null
+    languageChanged = false
+  }
+
+  val submit = {
+    if (number.isBlank() || password.isBlank()) {
+      error = emptyFields
+    } else if (!isLoading) {
+      error = null
+      isLoading = true
+      scope.launch(Dispatchers.IO) {
+        try {
+          updatedOnLoginPress(number, password)
+          GlobalScope.launch(NonCancellable) { credentialManager.signUp(number, password) }
+        } catch (e: Exception) {
+          error = explain(e)
+          isLoading = false
+        }
+      }
+    }
+    Unit
+  }
+
+  var shown by remember { mutableStateOf(false) }
+  LaunchedEffect(Unit) { shown = true }
+  val appear by animateFloatAsState(if (shown) 1f else 0f, tween(450))
+
+  Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 20.dp)) {
+      Row(
+        Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 56.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
+        Box(Modifier.weight(1f)) {
+          val message = error ?: if (languageChanged) tr("Language changed", "Langue mise à jour", "تم تغيير اللغة") else null
+          if (message != null) {
+            Text(
+              message,
+              color = Color.White,
+              style = MaterialTheme.typography.labelMedium,
+              fontWeight = FontWeight.Bold,
+              modifier = Modifier
+                .clip(RoundedCornerShape(12.dp))
+                .background(if (error != null) Color(0xFFB3261E) else Color(0xFF046C4E))
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            )
+          }
+        }
+        Box {
+          var open by remember { mutableStateOf(false) }
+          val current by preferences.language.collectAsState()
+          Surface(
+            onClick = { open = true },
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            shadowElevation = 1.dp,
           ) {
+            Row(
+              Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              Icon(Icons.Outlined.Translate, null, Modifier.size(20.dp))
+              Text(tr("EN", "FR", "ع"), fontWeight = FontWeight.Bold)
+            }
+          }
+          DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             Language.entries.forEach {
               DropdownMenuItem(
                 text = { Text(stringResource(it.string)) },
-                leadingIcon = { if (locale == it) Icon(Icons.Rounded.Check, null) },
+                trailingIcon = { if (current == it) Icon(Icons.Rounded.Check, null) },
                 onClick = {
-                  preferences.language.set(it)
-                  platformUtils.toast(platformUtils.getString(MR.strings.pref_requires_restart))
+                  open = false
+                  if (current != it) {
+                    languageChanged = true
+                    preferences.language.set(it)
+                  }
                 },
               )
             }
           }
-        },
-      )
-    },
-  ) { paddingValues ->
-    Column(
-      modifier = Modifier.fillMaxSize().padding(paddingValues).padding(horizontal = 16.dp),
-      horizontalAlignment = Alignment.CenterHorizontally,
-      verticalArrangement = Arrangement.SpaceAround,
-    ) {
-      Image(
-        painterResource(Res.drawable.app_icon),
-        null,
-        modifier = Modifier
-          .size(180.dp),
-      )
-      val yearsRange = BAC_BEGINNING_YEAR..Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).year
+        }
+      }
+
       Column(
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        Modifier
+          .weight(1f)
+          .fillMaxWidth()
+          .verticalScroll(rememberScrollState())
+          .graphicsLayer {
+            alpha = appear
+            translationY = (1f - appear) * 48f
+          },
+        horizontalAlignment = Alignment.CenterHorizontally,
       ) {
-        var showYearPickerAlert by remember { mutableStateOf(false) }
-        if (showYearPickerAlert) {
-          val onDismissRequest: () -> Unit = { showYearPickerAlert = false }
-          YearPickerAlert(
-            value = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).year,
-            onValueChange = {
-              year = it.toString()
-              onDismissRequest()
-            },
-            range = yearsRange,
-            onDismissRequest = onDismissRequest,
-          )
-        }
-        val idFocusRequester = remember { FocusRequester() }
-        val passwordFocusRequester = remember { FocusRequester() }
-        Row(
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        Spacer(Modifier.height(16.dp))
+        Box(
+          Modifier.size(84.dp).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.primaryContainer),
+          contentAlignment = Alignment.Center,
         ) {
-          OutlinedTextField(
-            value = year,
-            onValueChange = {
-              if (it.length > 4) return@OutlinedTextField
-              year = it
-              if (year.length == 4) idFocusRequester.requestFocus()
-            },
-            label = { Text(stringResource(MR.strings.onboarding_year_textfield_label)) },
-            leadingIcon = {
-              IconButton(onClick = { showYearPickerAlert = true }) {
-                Icon(Icons.Outlined.DateRange, "open date picker")
-              }
-            },
-            placeholder = { Text(Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).year.toString()) },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            singleLine = true,
-            modifier = Modifier.weight(2.2f),
-          )
-          OutlinedTextField(
-            value = id,
-            onValueChange = {
-              if (it.length > 8) return@OutlinedTextField
-              id = it
-              if (it.length == 8) passwordFocusRequester.requestFocus()
-            },
-            label = {
-              Text(
-                stringResource(MR.strings.onboarding_id_textfield_label),
-                maxLines = 1,
-              )
-            },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            singleLine = true,
-            leadingIcon = { Icon(Icons.Outlined.Person, null) },
-            modifier = Modifier.weight(3f).focusRequester(idFocusRequester),
-          )
+          Icon(Icons.Rounded.School, null, Modifier.size(44.dp), tint = MaterialTheme.colorScheme.primary)
         }
-        var isPasswordVisible by remember { mutableStateOf(false) }
-        OutlinedTextField(
-          value = password,
-          onValueChange = { password = it },
-          label = { Text(stringResource(MR.strings.onboarding_password_textfield_label)) },
-          leadingIcon = { Icon(Icons.Outlined.Key, null) },
-          trailingIcon = {
-            IconButton(onClick = { isPasswordVisible = !isPasswordVisible }) {
-              Icon(
-                if (isPasswordVisible) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
-                "toggle password visibility",
-              )
-            }
-          },
-          visualTransformation = if (isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-          singleLine = true,
-          modifier = Modifier.fillMaxWidth().focusRequester(passwordFocusRequester),
+        Spacer(Modifier.height(16.dp))
+        Text(
+          tr("Your student space", "Votre espace étudiant", "فضاؤك الطلابي"),
+          style = MaterialTheme.typography.headlineSmall,
+          fontWeight = FontWeight.Bold,
+          textAlign = TextAlign.Center,
         )
-        Button(
-          onClick = {
-            isLoadingIndicatorShown = true
-            scope.launch(Dispatchers.IO) {
-              try {
-                updatedOnLoginPress("$year$id", password)
-                GlobalScope.launch(NonCancellable) {
-                  credentialManager.signUp("$year$id", password)
-                }
-              } catch (e: Exception) {
-                toaster.show(Toast(e.message!!, type = ToastType.Error))
-                isLoadingIndicatorShown = false
+        Text(
+          tr("Marks, timetable and card in one place", "Notes, emploi du temps et carte réunis", "النقاط والتوقيت والبطاقة في مكان واحد"),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(24.dp))
+
+        Panel {
+          Text(tr("Registration number", "Numéro d'inscription", "رقم التسجيل"), fontWeight = FontWeight.Bold)
+          val passwordFocus = remember { FocusRequester() }
+          OutlinedTextField(
+            value = number,
+            onValueChange = { value -> if (value.length <= 20) number = value.filter { it.isDigit() } },
+            placeholder = { Text(tr("Your Bac year, then your number", "Année du Bac puis matricule", "سنة البكالوريا ثم الرقم")) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+            keyboardActions = KeyboardActions(onNext = { passwordFocus.requestFocus() }),
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth(),
+          )
+          Spacer(Modifier.height(4.dp))
+          Text(tr("Password", "Mot de passe", "كلمة المرور"), fontWeight = FontWeight.Bold)
+          OutlinedTextField(
+            value = password,
+            onValueChange = { password = it },
+            trailingIcon = {
+              IconButton(onClick = { isPasswordVisible = !isPasswordVisible }) {
+                Icon(
+                  if (isPasswordVisible) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
+                  "toggle password visibility",
+                )
               }
-            }
-          },
-          modifier = Modifier.fillMaxWidth(),
-          enabled = !isLoadingIndicatorShown,
-        ) {
-          Row(
-            modifier = Modifier.animateContentSize(),
-            verticalAlignment = Alignment.CenterVertically,
+            },
+            visualTransformation = if (isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { submit() }),
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth().focusRequester(passwordFocus),
+          )
+          Spacer(Modifier.height(8.dp))
+          Button(
+            onClick = submit,
+            enabled = !isLoading,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth().height(52.dp),
           ) {
-            if (isLoadingIndicatorShown) {
-              CircularProgressIndicator(
-                modifier = Modifier.size(24.dp),
-                color = LocalContentColor.current,
-                strokeWidth = 2.dp,
-              )
+            if (isLoading) {
+              CircularProgressIndicator(Modifier.size(24.dp), color = LocalContentColor.current, strokeWidth = 2.dp)
             } else {
-              Text(stringResource(MR.strings.onboarding_login_button))
+              Text(tr("Sign in", "Se connecter", "تسجيل الدخول"), fontWeight = FontWeight.Bold)
             }
           }
         }
+
+        Spacer(Modifier.height(16.dp))
+        Text(
+          tr(
+            "Unofficial app, not affiliated with MESRS or ONOU. Inspired by Progress Plus by Twezel.",
+            "Application non officielle, non affiliée au MESRS ni à l'ONOU. Inspirée de Progress Plus de Twezel.",
+            "تطبيق غير رسمي، غير تابع لوزارة التعليم العالي ولا للديوان الوطني للخدمات الجامعية. مستوحى من Progress Plus لـ Twezel.",
+          ),
+          style = MaterialTheme.typography.labelSmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(16.dp))
       }
-      Spacer(Modifier.weight(1f, false))
-      PreferenceFooter(stringResource(MR.strings.alert_unofficial_app_note))
     }
   }
 }
