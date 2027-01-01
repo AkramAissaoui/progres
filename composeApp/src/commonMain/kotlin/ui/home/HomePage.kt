@@ -1,5 +1,6 @@
 package ui.home
 
+import presentation.theme.LocalHeroColors
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -108,7 +109,7 @@ fun HomePage(
     Modifier
       .fillMaxWidth()
       .clip(RoundedCornerShape(28.dp))
-      .background(Brush.linearGradient(listOf(Color(0xFF04573F), Color(0xFF0A8A66))))
+      .background(Brush.linearGradient(LocalHeroColors.current))
       .clickable { onStudies(heroSection) }
       .shine(shine)
       .padding(20.dp),
@@ -162,7 +163,7 @@ fun HomePage(
       } else {
         tr("View timetable", "Voir l'emploi du temps", "عرض التوقيت")
       },
-      color = Color(0xFF04573F),
+      color = LocalHeroColors.current.first(),
       fontWeight = FontWeight.Bold,
       modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(Color.White).padding(horizontal = 20.dp, vertical = 10.dp),
     )

@@ -77,9 +77,11 @@ class MainActivity : ComponentActivity() {
       }
       .build()
 
-    UpdatesWorkers.scheduleCCGradesUpdateWork(this)
-    UpdatesWorkers.scheduleExamGradesUpdateWork(this)
-    UpdatesWorkers.scheduleTranscriptsUpdateWork(this)
+    if (preferences.gradeAlerts.get()) {
+      UpdatesWorkers.scheduleGradeAlerts(this)
+    } else {
+      UpdatesWorkers.cancelGradeAlerts(this)
+    }
     UpdatesWorkers.scheduleAppUpdateCheckWork(this)
     UpdatesWorkers.runAppUpdateCheckWorkImmediately(this)
 

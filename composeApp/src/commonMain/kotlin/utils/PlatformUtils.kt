@@ -15,6 +15,16 @@ expect class PlatformUtils {
 
   fun openUpdateInstaller()
 
+  val appVersion: String
+
+  fun notificationsEnabled(): Boolean
+
+  fun openNotificationSettings()
+
+  fun openAppSettings()
+
+  fun setGradeAlerts(enabled: Boolean)
+
   fun copyTextToClipboard(text: String)
 
   fun getString(res: StringResource, vararg args: Any): String

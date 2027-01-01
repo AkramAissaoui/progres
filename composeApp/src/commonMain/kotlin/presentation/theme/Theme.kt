@@ -10,6 +10,7 @@ import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import dev.icerock.moko.resources.StringResource
 import mehiz.abdallah.progres.i18n.MR
@@ -134,11 +135,17 @@ fun AppTheme(content: @Composable () -> Unit) {
     DarkMode.Light -> if (materialYou) MaterialYouColorScheme(false) else lightScheme
   }
 
-  MaterialExpressiveTheme(
-    colorScheme = colorScheme,
-    typography = LocalAppFont.current?.let { Typography().withFont(it) } ?: Typography(),
-    content = content,
-  )
+  val accent by preferences.accent.collectAsState()
+  val dark = darkMode == DarkMode.Dark || (darkMode == DarkMode.System && isSystemInDarkTheme())
+  val scheme = if (materialYou) colorScheme else colorScheme.withAccent(accent, dark)
+
+  CompositionLocalProvider(LocalHeroColors provides (if (materialYou) Accent.Emerald else accent).heroColors()) {
+    MaterialExpressiveTheme(
+      colorScheme = scheme,
+      typography = LocalAppFont.current?.let { Typography().withFont(it) } ?: Typography(),
+      content = content,
+    )
+  }
 }
 
 expect val isMaterialYouAvailable: Boolean

@@ -25,6 +25,24 @@ object UpdatesWorkers {
   private const val CC_GRADES_UPDATE_WORK = "cc_grades_update_work"
   private const val CC_GRADES_IMMEDIATE_WORK = "cc_grades_immediate_work"
 
+  fun scheduleGradeAlerts(context: Context) {
+    scheduleCCGradesUpdateWork(context)
+    scheduleExamGradesUpdateWork(context)
+    scheduleTranscriptsUpdateWork(context)
+  }
+
+  fun cancelGradeAlerts(context: Context) {
+    val manager = WorkManager.getInstance(context)
+    listOf(
+      EXAM_GRADES_UPDATE_WORK,
+      EXAM_GRADES_IMMEDIATE_WORK,
+      TRANSCRIPTS_UPDATE_WORK,
+      TRANSCRIPTS_IMMEDIATE_WORK,
+      CC_GRADES_UPDATE_WORK,
+      CC_GRADES_IMMEDIATE_WORK,
+    ).forEach { manager.cancelUniqueWork(it) }
+  }
+
   fun scheduleExamGradesUpdateWork(context: Context) {
     val constraints = Constraints.Builder()
       .setRequiredNetworkType(NetworkType.CONNECTED)

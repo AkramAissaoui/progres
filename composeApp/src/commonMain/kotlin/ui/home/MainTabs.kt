@@ -6,10 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
-import AppUpdateCheck
-import UpdateStatus
 import mehiz.abdallah.progres.domain.StudentCardUseCase
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.animation.core.Animatable
@@ -25,7 +22,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import presentation.UpdateFeedback
-import presentation.installLatestUpdate
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.graphics.graphicsLayer
@@ -86,8 +82,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
@@ -98,13 +92,10 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.koinInject
 import preferences.BasePreferences
-import preferences.Language
 import preferences.preference.collectAsState
 import presentation.CardType
 import presentation.StudentCard
 import presentation.StudentCardDialog
-import presentation.theme.DarkMode
-import ui.preferences.PreferencesScreen
 import utils.PlatformUtils
 
 private const val HOME = 0
@@ -408,76 +399,6 @@ private fun MealsPage() {
       modifier = Modifier.fillMaxWidth(),
     ) {
       Text(tr("Open official WebEtu", "Ouvrir WebEtu officiel", "فتح WebEtu الرسمي"))
-    }
-  }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ProfileSheet(data: HomeScreenUIData?, onDismiss: () -> Unit) {
-  val navigator = LocalNavigator.currentOrThrow
-  val preferences = koinInject<BasePreferences>()
-  val darkMode by preferences.darkMode.collectAsState()
-  val language by preferences.language.collectAsState()
-  val platformUtils = koinInject<PlatformUtils>()
-  val checker = koinInject<AppUpdateCheck>()
-  val updateStatus by checker.status.collectAsState()
-  val scope = rememberCoroutineScope()
-  LaunchedEffect(Unit) { withContext(Dispatchers.IO) { checker.check() } }
-  ModalBottomSheet(onDismissRequest = onDismiss) {
-    Column(
-      Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
-      verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-      data?.studentCard?.let {
-        Panel {
-          Text(it.individualFirstNameLatin + " " + it.individualLastNameLatin, fontWeight = FontWeight.Bold)
-          Text(it.establishmentStringLatin)
-          Pill(it.registrationNumber)
-        }
-      }
-      Text(tr("Language", "Langue", "اللغة"), fontWeight = FontWeight.Bold)
-      val languages = listOf(Language.Arabic, Language.French, Language.English)
-      Segments(listOf("العربية", "FR", "EN"), languages.indexOf(language), { preferences.language.set(languages[it]) })
-      Text(tr("Appearance", "Apparence", "الوضع"), fontWeight = FontWeight.Bold)
-      val modes = listOf(DarkMode.System, DarkMode.Light, DarkMode.Dark)
-      Segments(
-        listOf(tr("System", "Système", "النظام"), tr("Light", "Clair", "فاتح"), tr("Dark", "Sombre", "داكن")),
-        modes.indexOf(darkMode),
-        { preferences.darkMode.set(modes[it]) },
-      )
-      when (updateStatus) {
-        UpdateStatus.Available -> Button(onClick = { platformUtils.installLatestUpdate() }, modifier = Modifier.fillMaxWidth()) {
-          Text(tr("Download and install the update", "Télécharger et installer la mise à jour", "تنزيل وتثبيت التحديث"))
-        }
-        UpdateStatus.UpToDate -> Row(
-          Modifier.fillMaxWidth(),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-        ) {
-          Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
-          Text(tr("The app is up to date", "L'application est à jour", "التطبيق محدث"), fontWeight = FontWeight.Bold)
-        }
-        UpdateStatus.Checking -> Text(
-          tr("Checking for updates…", "Recherche de mises à jour…", "جارٍ البحث عن تحديثات…"),
-          modifier = Modifier.align(Alignment.CenterHorizontally),
-        )
-        UpdateStatus.Unknown -> Button(
-          onClick = { scope.launch(Dispatchers.IO) { checker.check() } },
-          modifier = Modifier.fillMaxWidth(),
-        ) {
-          Text(tr("Check for updates", "Vérifier les mises à jour", "التحقق من التحديثات"))
-        }
-      }
-      OutlinedButton(
-        onClick = {
-          onDismiss()
-          navigator.push(PreferencesScreen)
-        },
-        modifier = Modifier.fillMaxWidth(),
-      ) {
-        Text(tr("More settings and log out", "Autres réglages et déconnexion", "إعدادات أخرى وتسجيل الخروج"))
-      }
     }
   }
 }

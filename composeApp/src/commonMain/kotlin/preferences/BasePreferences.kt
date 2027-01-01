@@ -4,6 +4,7 @@ import dev.icerock.moko.resources.StringResource
 import mehiz.abdallah.progres.i18n.MR
 import preferences.preference.PreferenceStore
 import preferences.preference.getEnum
+import presentation.theme.Accent
 import presentation.theme.DarkMode
 
 class BasePreferences(
@@ -13,6 +14,8 @@ class BasePreferences(
 
   val darkMode = preferences.getEnum("dark_mode", DarkMode.System)
   val materialYou = preferences.getBoolean("material_you")
+  val accent = preferences.getEnum("accent", Accent.Emerald)
+  val gradeAlerts = preferences.getBoolean("grade_alerts", true)
   val language = preferences.getEnum("lang", Language.System)
 
   fun absences(key: String) = preferences.getInt("absences_$key", 0)

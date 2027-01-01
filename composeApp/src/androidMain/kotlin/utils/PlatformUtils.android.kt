@@ -12,7 +12,9 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.provider.Settings
 import android.widget.Toast
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import dev.icerock.moko.resources.PluralsResource
@@ -53,6 +55,31 @@ actual class PlatformUtils(private var context: Context) {
 
   actual fun openUpdateInstaller() {
     UpdateDownloadService.openInstaller(context.applicationContext)
+  }
+
+  actual val appVersion: String
+    get() = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
+
+  actual fun notificationsEnabled(): Boolean = NotificationManagerCompat.from(context).areNotificationsEnabled()
+
+  actual fun openNotificationSettings() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return openAppSettings()
+    context.startActivity(
+      Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+    )
+  }
+
+  actual fun openAppSettings() {
+    context.startActivity(
+      Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri())
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+    )
+  }
+
+  actual fun setGradeAlerts(enabled: Boolean) {
+    if (enabled) UpdatesWorkers.scheduleGradeAlerts(context) else UpdatesWorkers.cancelGradeAlerts(context)
   }
 
   actual fun getString(res: StringResource, vararg args: Any): String {
