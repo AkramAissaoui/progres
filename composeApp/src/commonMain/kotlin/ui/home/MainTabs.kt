@@ -1,5 +1,11 @@
 package ui.home
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import AppUpdateCheck
 import UpdateStatus
 import mehiz.abdallah.progres.domain.StudentCardUseCase
@@ -230,13 +236,15 @@ fun MainTabs(
       }
     },
   ) { padding ->
+    val scroll = rememberScrollState()
+    LaunchedEffect(tab) { scroll.scrollTo(0) }
     PullToRefreshBox(
       isRefreshing = pulled && refreshing,
       onRefresh = { refresh(true) },
       modifier = Modifier.padding(padding).fillMaxSize(),
     ) {
       Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         val loaded = plus
@@ -247,45 +255,56 @@ fun MainTabs(
             color = MaterialTheme.colorScheme.error,
           )
         }
-        when (tab) {
-          MEALS -> MealsPage()
-          STUDIES -> StudiesPage(loaded ?: PlusData(), section, { section = it }, { simulator = true })
-          else -> base.DisplayResult(
-            onLoading = { LinearProgressIndicator(Modifier.fillMaxWidth()) },
-            onSuccess = {
-              Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (tab == HOME) {
-                  HomePage(
-                    it,
-                    loaded ?: PlusData(),
-                    modules.generalAverage(),
-                    refreshing = refreshing,
-                    shine = shine,
-                    responseMs = cardUseCase.lastResponseMs,
-                    onRefresh = { refresh(false) },
-                    onCards = { tab = CARD },
-                    onSimulator = { simulator = true },
-                    onStudies = { target ->
-                      section = target
-                      tab = STUDIES
-                    },
-                    onMeals = { tab = MEALS },
-                  )
-                } else {
-                  CardTab(it)
-                  if (it.studentCard.photo == null) {
-                    val report = koinInject<StudentCardUseCase>().photoReport
-                    Text(
-                      tr("Photo not received", "Photo non reçue", "لم يتم استلام الصورة") + ": " + (report ?: "—"),
-                      style = MaterialTheme.typography.labelSmall,
-                      color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+        // Each tab rises softly into place.
+        AnimatedContent(
+          targetState = tab,
+          transitionSpec = {
+            (fadeIn(tween(260, delayMillis = 60)) + slideInVertically(tween(320)) { it / 16 }) togetherWith
+              fadeOut(tween(90))
+          },
+        ) { page ->
+          Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            when (page) {
+              MEALS -> MealsPage()
+              STUDIES -> StudiesPage(loaded ?: PlusData(), section, { section = it }, { simulator = true })
+              else -> base.DisplayResult(
+                onLoading = { LinearProgressIndicator(Modifier.fillMaxWidth()) },
+                onSuccess = {
+                  Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (page == HOME) {
+                      HomePage(
+                        it,
+                        loaded ?: PlusData(),
+                        modules.generalAverage(),
+                        refreshing = refreshing,
+                        shine = shine,
+                        responseMs = cardUseCase.lastResponseMs,
+                        onRefresh = { refresh(false) },
+                        onCards = { tab = CARD },
+                        onSimulator = { simulator = true },
+                        onStudies = { target ->
+                          section = target
+                          tab = STUDIES
+                        },
+                        onMeals = { tab = MEALS },
+                      )
+                    } else {
+                      CardTab(it)
+                      if (it.studentCard.photo == null) {
+                        val report = koinInject<StudentCardUseCase>().photoReport
+                        Text(
+                          tr("Photo not received", "Photo non reçue", "لم يتم استلام الصورة") + ": " + (report ?: "—"),
+                          style = MaterialTheme.typography.labelSmall,
+                          color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                      }
+                    }
                   }
-                }
-              }
-            },
-            onError = { ErrorScreenContent(it) },
-          )
+                },
+                onError = { ErrorScreenContent(it) },
+              )
+            }
+          }
         }
       }
     }
@@ -350,7 +369,10 @@ private fun RefreshIcon(spinning: Boolean) {
 @Composable
 private fun BarItem(icon: ImageVector, label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
   val color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-  val fill = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+  val fill by animateColorAsState(
+    if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0f),
+    tween(250),
+  )
   Column(
     modifier.clip(RoundedCornerShape(20.dp)).background(fill).clickable(onClick = onClick).padding(vertical = 8.dp),
     horizontalAlignment = Alignment.CenterHorizontally,

@@ -1,5 +1,17 @@
 package ui.onboarding
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -183,7 +195,17 @@ fun LoginScreen(
 
   var shown by remember { mutableStateOf(false) }
   LaunchedEffect(Unit) { shown = true }
-  val appear by animateFloatAsState(if (shown) 1f else 0f, tween(450))
+  // A new language fades the page out first; the restarted screen then fades back in.
+  var picked by remember { mutableStateOf<Language?>(null) }
+  LaunchedEffect(picked) {
+    val language = picked ?: return@LaunchedEffect
+    shown = false
+    delay(260)
+    preferences.language.set(language)
+    picked = null
+    shown = true
+  }
+  val appear by animateFloatAsState(if (shown) 1f else 0f, tween(if (shown) 450 else 240))
 
   Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 20.dp)) {
@@ -207,40 +229,13 @@ fun LoginScreen(
             )
           }
         }
-        Box {
-          var open by remember { mutableStateOf(false) }
-          val current by preferences.language.collectAsState()
-          Surface(
-            onClick = { open = true },
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            shadowElevation = 1.dp,
-          ) {
-            Row(
-              Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-              Icon(Icons.Outlined.Translate, null, Modifier.size(20.dp))
-              Text(tr("EN", "FR", "ع"), fontWeight = FontWeight.Bold)
-            }
-          }
-          DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            Language.entries.forEach {
-              DropdownMenuItem(
-                text = { Text(stringResource(it.string)) },
-                trailingIcon = { if (current == it) Icon(Icons.Rounded.Check, null) },
-                onClick = {
-                  open = false
-                  if (current != it) {
-                    languageChanged = true
-                    preferences.language.set(it)
-                  }
-                },
-              )
-            }
-          }
-        }
+        LanguagePicker(
+          current = preferences.language.collectAsState().value,
+          onPick = {
+            languageChanged = true
+            picked = it
+          },
+        )
       }
 
       Column(
@@ -397,5 +392,110 @@ fun YearPickerAlert(
         }
       }
     }
+  }
+}
+
+/** Globe button showing the current language; it turns while its menu is open. */
+@Composable
+private fun LanguagePicker(current: Language, onPick: (Language) -> Unit) {
+  var open by remember { mutableStateOf(false) }
+  val turn by animateFloatAsState(if (open) 180f else 0f, tween(350))
+  val edge by animateColorAsState(
+    if (open) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f),
+    tween(250),
+  )
+  Box {
+    Surface(
+      onClick = { open = true },
+      shape = RoundedCornerShape(50),
+      color = MaterialTheme.colorScheme.surfaceContainer,
+      border = BorderStroke(1.dp, edge),
+      shadowElevation = 2.dp,
+    ) {
+      Row(
+        Modifier.padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        Icon(
+          Icons.Outlined.Translate,
+          null,
+          Modifier.size(20.dp).graphicsLayer { rotationY = turn },
+          tint = MaterialTheme.colorScheme.primary,
+        )
+        AnimatedContent(
+          targetState = current,
+          transitionSpec = { (slideInVertically { it } + fadeIn()) togetherWith (slideOutVertically { -it } + fadeOut()) },
+        ) { LanguageBadge(it, selected = true) }
+      }
+    }
+    DropdownMenu(
+      expanded = open,
+      onDismissRequest = { open = false },
+      shape = RoundedCornerShape(20.dp),
+      containerColor = MaterialTheme.colorScheme.surfaceContainer,
+      border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f)),
+      offset = DpOffset(0.dp, 8.dp),
+    ) {
+      Column(
+        Modifier.width(220.dp).padding(horizontal = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+      ) {
+        listOf(Language.Arabic, Language.French, Language.English, Language.System).forEach { language ->
+          val selected = language == current
+          Row(
+            Modifier
+              .fillMaxWidth()
+              .clip(RoundedCornerShape(14.dp))
+              .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+              .clickable {
+                open = false
+                if (!selected) onPick(language)
+              }
+              .padding(horizontal = 10.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+          ) {
+            LanguageBadge(language, selected)
+            Text(
+              // Each language is written in itself, so it can be found from any other.
+              when (language) {
+                Language.Arabic -> "العربية"
+                Language.French -> "Français"
+                Language.English -> "English"
+                Language.System -> tr("Phone language", "Langue du téléphone", "لغة الهاتف")
+              },
+              fontWeight = FontWeight.Bold,
+              color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+              modifier = Modifier.weight(1f),
+            )
+            if (selected) Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary)
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun LanguageBadge(language: Language, selected: Boolean) {
+  Box(
+    Modifier
+      .size(32.dp)
+      .clip(CircleShape)
+      .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest),
+    contentAlignment = Alignment.Center,
+  ) {
+    Text(
+      when (language) {
+        Language.Arabic -> "ع"
+        Language.French -> "FR"
+        Language.English -> "EN"
+        Language.System -> "A"
+      },
+      style = MaterialTheme.typography.labelMedium,
+      fontWeight = FontWeight.Bold,
+      color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+    )
   }
 }

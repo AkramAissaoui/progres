@@ -18,7 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import cafe.adriel.voyager.navigator.Navigator
-import cafe.adriel.voyager.transitions.SlideTransition
+import cafe.adriel.voyager.transitions.FadeTransition
 import com.dokar.sonner.Toaster
 import com.dokar.sonner.rememberToasterState
 import com.svenjacobs.reveal.RevealCanvas
@@ -77,7 +77,7 @@ fun App(onReady: () -> Unit, modifier: Modifier = Modifier) {
         Navigator(screen = if (preferences.isLoggedIn.get()) HomeScreen else LoginScreen) {
           onReady()
           Box {
-            SlideTransition(
+            FadeTransition(
               it,
               modifier = if (isThereABannerVisible) {
                 Modifier.consumeWindowInsets(WindowInsets.statusBars)

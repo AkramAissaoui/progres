@@ -98,7 +98,12 @@ class MainActivity : ComponentActivity() {
       )
       val language by preferences.language.collectAsState()
       LaunchedEffect(language) {
-        if (language != startLanguage) recreate()
+        if (language != startLanguage) {
+          recreate()
+          // cross-fade instead of the window blinking while it restarts
+          @Suppress("DEPRECATION")
+          overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+        }
       }
       val direction = if (language.locale?.startsWith("ar") == true) {
         LayoutDirection.Rtl
