@@ -27,6 +27,7 @@ kotlin {
       implementation(project(":core"))
 
       api(libs.koin.core)
+      implementation(libs.kotlinx.coroutines)
     }
   }
 }
