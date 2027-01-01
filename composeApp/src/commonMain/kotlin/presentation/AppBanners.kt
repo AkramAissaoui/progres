@@ -17,7 +17,11 @@ limitations under the License.
 package presentation
 
 import AppUpdateCheck
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
@@ -71,39 +75,75 @@ fun AppStateBanners(
   }
 }
 
-/** Downloads the latest APK and opens the installer. */
+/** Opens the download card and starts downloading the latest APK if that isn't already done. */
 fun PlatformUtils.installLatestUpdate() {
+  UpdateDownload.sheetOpen.value = true
   installUpdate(getString(MR.strings.repository_url) + "/releases/latest/download/progres.apk")
 }
 
-/** Floating message at the bottom of the screen telling that a new version is out. */
+/** Floating message at the bottom of the screen about a new version or its download. */
 @Composable
 fun UpdateFeedback(modifier: Modifier = Modifier) {
   val platformUtils = koinInject<PlatformUtils>()
   val checker = koinInject<AppUpdateCheck>()
   val available by checker.isThereAnUpdate.collectAsState()
+  val state by UpdateDownload.state.collectAsState()
   var dismissed by rememberSaveable { mutableStateOf(false) }
-  if (!available || dismissed) return
+  val idle = state == UpdateState.Idle
+  if (idle && (!available || dismissed)) return
   Surface(
+    onClick = { UpdateDownload.sheetOpen.value = true },
     shape = RoundedCornerShape(18.dp),
     color = MaterialTheme.colorScheme.inverseSurface,
     contentColor = MaterialTheme.colorScheme.inverseOnSurface,
     shadowElevation = 6.dp,
     modifier = modifier.padding(horizontal = 12.dp),
   ) {
-    Row(
-      Modifier.padding(start = 16.dp, end = 4.dp),
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      Text(
-        tr("Update available", "Mise à jour disponible", "يتوفر تحديث"),
-        style = MaterialTheme.typography.bodyMedium,
-        modifier = Modifier.weight(1f),
-      )
-      TextButton(onClick = { platformUtils.installLatestUpdate() }) {
-        Text(tr("Install", "Installer", "تثبيت"), color = MaterialTheme.colorScheme.inversePrimary)
+    Column {
+      Row(
+        Modifier.padding(start = 16.dp, end = 4.dp).heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Text(
+          when (val current = state) {
+            is UpdateState.Downloading ->
+              tr("Downloading update", "Téléchargement", "جارٍ تنزيل التحديث") + " ${current.percent}%"
+            UpdateState.Ready -> tr("Update ready", "Mise à jour prête", "التحديث جاهز")
+            UpdateState.Failed -> tr("Download failed", "Échec du téléchargement", "فشل التنزيل")
+            UpdateState.Idle -> tr("Update available", "Mise à jour disponible", "يتوفر تحديث")
+          },
+          style = MaterialTheme.typography.bodyMedium,
+          modifier = Modifier.weight(1f),
+        )
+        TextButton(
+          onClick = {
+            when (state) {
+              UpdateState.Idle, UpdateState.Failed -> platformUtils.installLatestUpdate()
+              UpdateState.Ready -> platformUtils.openUpdateInstaller()
+              is UpdateState.Downloading -> UpdateDownload.sheetOpen.value = true
+            }
+          },
+        ) {
+          Text(
+            when (state) {
+              UpdateState.Idle, UpdateState.Ready -> tr("Install", "Installer", "تثبيت")
+              UpdateState.Failed -> tr("Try again", "Réessayer", "إعادة المحاولة")
+              is UpdateState.Downloading -> tr("Show", "Afficher", "عرض")
+            },
+            color = MaterialTheme.colorScheme.inversePrimary,
+          )
+        }
+        if (idle) IconButton(onClick = { dismissed = true }) { Icon(Icons.Rounded.Close, null) }
       }
-      IconButton(onClick = { dismissed = true }) { Icon(Icons.Rounded.Close, null) }
+      (state as? UpdateState.Downloading)?.let {
+        LinearProgressIndicator(
+          progress = { it.fraction },
+          modifier = Modifier.fillMaxWidth().height(3.dp),
+          color = MaterialTheme.colorScheme.inversePrimary,
+          gapSize = 0.dp,
+          drawStopIndicator = {},
+        )
+      }
     }
   }
 }

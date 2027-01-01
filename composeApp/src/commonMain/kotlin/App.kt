@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import presentation.UpdateFeedback
+import presentation.UpdateSheetHost
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -92,6 +93,7 @@ fun App(onReady: () -> Unit, modifier: Modifier = Modifier) {
           }
         }
       }
+      UpdateSheetHost()
       Toaster(toasterState, richColors = true)
     }
   }

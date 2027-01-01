@@ -3,14 +3,11 @@ package utils.workers
 import AppUpdateCheck
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.getSystemService
-import androidx.core.net.toUri
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.delay
@@ -18,6 +15,7 @@ import mehiz.abdallah.progres.R
 import mehiz.abdallah.progres.core.TAG
 import mehiz.abdallah.progres.i18n.MR
 import utils.FirebaseUtils
+import utils.UpdateDownloadService
 
 class AppUpdateCheckWorker(
   appContext: Context,
@@ -54,17 +52,7 @@ class AppUpdateCheckWorker(
     val notificationManager = applicationContext.getSystemService<NotificationManager>()
     createNotificationChannel(notificationManager)
 
-    val githubIntent = Intent(Intent.ACTION_VIEW).apply {
-      data = (MR.strings.repository_url.getString(applicationContext) + "/releases/latest").toUri()
-      flags = Intent.FLAG_ACTIVITY_NEW_TASK
-    }
-
-    val pendingIntent = PendingIntent.getActivity(
-      applicationContext,
-      0,
-      githubIntent,
-      PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-    )
+    val pendingIntent = UpdateDownloadService.showUpdatePendingIntent(applicationContext)
 
     val notificationBuilder = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
       .setSmallIcon(R.drawable.notifications_icon)

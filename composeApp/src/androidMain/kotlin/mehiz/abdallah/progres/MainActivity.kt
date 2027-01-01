@@ -6,6 +6,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.Font
 import App
 import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
@@ -33,9 +34,11 @@ import org.koin.android.ext.android.inject
 import org.koin.compose.koinInject
 import preferences.BasePreferences
 import preferences.preference.collectAsState
+import presentation.UpdateDownload
 import presentation.theme.DarkMode
 import utils.AuthRefreshWorker
 import utils.PlatformUtils
+import utils.UpdateDownloadService
 import utils.UpdatesWorkers
 import java.time.Duration
 import java.util.Locale
@@ -61,6 +64,7 @@ class MainActivity : ComponentActivity() {
     super.onCreate(savedInstanceState)
     installSplashScreen().setKeepOnScreenCondition { isLoading }
     platformUtils.updateContext(this)
+    if (savedInstanceState == null) showUpdateIfAsked(intent)
     val authRefreshWorker = PeriodicWorkRequestBuilder<AuthRefreshWorker>(
       repeatInterval = 1,
       repeatIntervalTimeUnit = TimeUnit.DAYS,
@@ -121,6 +125,18 @@ class MainActivity : ComponentActivity() {
       CompositionLocalProvider(LocalLayoutDirection provides direction, LocalAppFont provides font) {
         App(onReady = { isLoading = false })
       }
+    }
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    showUpdateIfAsked(intent)
+  }
+
+  // set by the update notifications
+  private fun showUpdateIfAsked(intent: Intent?) {
+    if (intent?.getBooleanExtra(UpdateDownloadService.EXTRA_SHOW_UPDATE, false) == true) {
+      UpdateDownload.sheetOpen.value = true
     }
   }
 

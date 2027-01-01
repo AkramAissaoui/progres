@@ -11,6 +11,10 @@ expect class PlatformUtils {
 
   fun installUpdate(apkUrl: String)
 
+  fun cancelUpdate()
+
+  fun openUpdateInstaller()
+
   fun copyTextToClipboard(text: String)
 
   fun getString(res: StringResource, vararg args: Any): String

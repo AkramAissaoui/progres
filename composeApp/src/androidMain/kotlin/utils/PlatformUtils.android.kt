@@ -1,15 +1,16 @@
 package utils
 
+import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Environment
-import android.os.Handler
-import android.os.Looper
 import android.provider.MediaStore
 import android.widget.Toast
 import androidx.core.content.FileProvider
@@ -20,8 +21,6 @@ import dev.icerock.moko.resources.format
 import mehiz.abdallah.progres.BuildConfig
 import mehiz.abdallah.progres.i18n.MR
 import java.io.File
-import java.net.URL
-import kotlin.concurrent.thread
 
 actual class PlatformUtils(private var context: Context) {
 
@@ -38,32 +37,22 @@ actual class PlatformUtils(private var context: Context) {
     context.startActivity(intent)
   }
 
-  @Volatile
-  private var isDownloadingUpdate = false
-
   actual fun installUpdate(apkUrl: String) {
-    if (isDownloadingUpdate) return
-    isDownloadingUpdate = true
-    val appContext = context.applicationContext
-    Toast.makeText(appContext, MR.strings.update_downloading.getString(appContext), Toast.LENGTH_LONG).show()
-    thread {
-      try {
-        val file = File(appContext.cacheDir, "update.apk")
-        URL(apkUrl).openStream().use { input -> file.outputStream().use { input.copyTo(it) } }
-        val uri = FileProvider.getUriForFile(appContext, BuildConfig.APPLICATION_ID + ".provider", file)
-        val intent = Intent(Intent.ACTION_VIEW)
-        intent.setDataAndType(uri, "application/vnd.android.package-archive")
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        appContext.startActivity(intent)
-      } catch (e: Exception) {
-        e.printStackTrace()
-        Handler(Looper.getMainLooper()).post {
-          Toast.makeText(appContext, MR.strings.update_failed.getString(appContext), Toast.LENGTH_LONG).show()
-        }
-      } finally {
-        isDownloadingUpdate = false
-      }
+    val activity = context as? Activity
+    if (activity != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+      activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+    ) {
+      activity.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
     }
+    UpdateDownloadService.start(context.applicationContext, apkUrl)
+  }
+
+  actual fun cancelUpdate() {
+    UpdateDownloadService.cancel(context.applicationContext)
+  }
+
+  actual fun openUpdateInstaller() {
+    UpdateDownloadService.openInstaller(context.applicationContext)
   }
 
   actual fun getString(res: StringResource, vararg args: Any): String {
