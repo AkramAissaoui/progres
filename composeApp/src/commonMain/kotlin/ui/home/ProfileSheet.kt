@@ -283,11 +283,13 @@ private fun Alerts() {
   val platformUtils = koinInject<PlatformUtils>()
   val gradeAlerts by preferences.gradeAlerts.collectAsState()
   var allowed by remember { mutableStateOf(platformUtils.notificationsEnabled()) }
+  var unrestricted by remember { mutableStateOf(platformUtils.batteryUnrestricted()) }
   // the permission is changed outside the app, so look again while the sheet is open
   LaunchedEffect(Unit) {
     while (true) {
       delay(1000)
       allowed = platformUtils.notificationsEnabled()
+      unrestricted = platformUtils.batteryUnrestricted()
     }
   }
   SectionTitle(tr("Notifications", "Notifications", "الإشعارات"))
@@ -316,12 +318,13 @@ private fun Alerts() {
     SettingRow(
       Icons.Rounded.BatteryChargingFull,
       tr("Background activity", "Activité en arrière-plan", "العمل في الخلفية"),
-      tr(
-        "Set battery to No restrictions so alerts arrive",
-        "Mettez la batterie sur Aucune restriction",
-        "اضبط البطارية على «بدون قيود» لتصل التنبيهات",
-      ),
-      onClick = { platformUtils.openAppSettings() },
+      if (unrestricted) {
+        tr("Allowed, no restrictions", "Autorisée, sans restriction", "مسموح، بدون قيود")
+      } else {
+        tr("Restricted, tap to allow", "Limitée, touchez pour autoriser", "مقيد، المس للسماح")
+      },
+      warn = !unrestricted,
+      onClick = { platformUtils.requestUnrestrictedBattery() },
     )
   }
 }

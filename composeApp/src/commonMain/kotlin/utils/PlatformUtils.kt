@@ -23,6 +23,10 @@ expect class PlatformUtils {
 
   fun openAppSettings()
 
+  fun batteryUnrestricted(): Boolean
+
+  fun requestUnrestrictedBattery()
+
   fun setGradeAlerts(enabled: Boolean)
 
   fun copyTextToClipboard(text: String)

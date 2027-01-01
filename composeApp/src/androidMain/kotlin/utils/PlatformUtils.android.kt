@@ -11,6 +11,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Environment
+import android.os.PowerManager
 import android.provider.MediaStore
 import android.provider.Settings
 import android.widget.Toast
@@ -76,6 +77,25 @@ actual class PlatformUtils(private var context: Context) {
       Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri())
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
     )
+  }
+
+  actual fun batteryUnrestricted(): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true
+    val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+    return power.isIgnoringBatteryOptimizations(context.packageName)
+  }
+
+  @SuppressLint("BatteryLife")
+  actual fun requestUnrestrictedBattery() {
+    if (batteryUnrestricted()) return openAppSettings()
+    try {
+      context.startActivity(
+        Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, "package:${context.packageName}".toUri())
+          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+      )
+    } catch (e: Exception) {
+      openAppSettings()
+    }
   }
 
   actual fun setGradeAlerts(enabled: Boolean) {

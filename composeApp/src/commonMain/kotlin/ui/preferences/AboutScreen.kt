@@ -1,15 +1,14 @@
 package ui.preferences
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -19,7 +18,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CollectionsBookmark
-import androidx.compose.material.icons.rounded.Policy
 import androidx.compose.material.icons.rounded.Update
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -40,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.core.screen.Screen
@@ -65,6 +64,7 @@ import progres.composeapp.generated.resources.app_icon
 import progres.composeapp.generated.resources.idir_yacine
 import progres.composeapp.generated.resources.touhami_ahmed
 import ui.crash.collectDeviceInfo
+import ui.home.tr
 import utils.PlatformUtils
 
 object AboutScreen : Screen {
@@ -107,42 +107,63 @@ object AboutScreen : Screen {
             text = stringResource(MR.strings.app_name),
             style = MaterialTheme.typography.headlineSmall,
           )
-          Column(
-            Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
-            Column {
-              Text(
-                stringResource(MR.strings.about_by),
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.padding(horizontal = 16.dp),
-              )
-              DeveloperIcon(
-                devName = "Mehiz Abdallah",
-                Res.drawable.abdallah_mehiz,
-                socialLink = "https://github.com/abdallahmehiz",
-                onClick = platformUtils::openURI,
-              )
-            }
-            Column {
-              Text(
-                stringResource(MR.strings.about_special_thanks),
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.padding(horizontal = 16.dp),
-              )
-              DeveloperIcon(
-                devName = "IDIR Yacine",
-                Res.drawable.idir_yacine,
-                socialLink = "https://github.com/IDIRYACINE",
-                onClick = platformUtils::openURI,
-              )
-              DeveloperIcon(
-                devName = "Ahmed Touhami",
-                Res.drawable.touhami_ahmed,
-                socialLink = "https://github.com/mustafachyi",
-                onClick = platformUtils::openURI,
-              )
-            }
+          Text(
+            tr(
+              "Unofficial app, not affiliated with the ministry (MESRS) or ONOU",
+              "Application non officielle, sans lien avec le MESRS ni l'ONOU",
+              "تطبيق غير رسمي، لا يتبع لوزارة التعليم العالي ولا للديوان",
+            ),
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 24.dp),
+          )
+          Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+            Heading(tr("Developed by", "Développée par", "تطوير"))
+            DeveloperIcon(
+              devName = "Akram Aissaoui",
+              image = null,
+              detail = "github.com/AkramAissaoui",
+              onClick = { platformUtils.openURI("https://github.com/AkramAissaoui") },
+            )
+            Heading(
+              tr(
+                "Built on Progres, an open-source app",
+                "Basée sur Progres, une application open source",
+                "مبني على تطبيق Progres مفتوح المصدر",
+              ),
+            )
+            DeveloperIcon(
+              devName = "Mehiz Abdallah",
+              image = Res.drawable.abdallah_mehiz,
+              detail = tr("Original author", "Auteur original", "المطور الأصلي"),
+              onClick = { platformUtils.openURI("https://github.com/abdallahmehiz/progres") },
+            )
+            DeveloperIcon(
+              devName = "IDIR Yacine",
+              image = Res.drawable.idir_yacine,
+              detail = tr("Contributor to the original", "Contributeur à l'original", "ساهم في التطبيق الأصلي"),
+              onClick = { platformUtils.openURI("https://github.com/IDIRYACINE") },
+            )
+            DeveloperIcon(
+              devName = "Ahmed Touhami",
+              image = Res.drawable.touhami_ahmed,
+              detail = tr("Contributor to the original", "Contributeur à l'original", "ساهم في التطبيق الأصلي"),
+              onClick = { platformUtils.openURI("https://github.com/mustafachyi") },
+            )
+            Text(
+              "MIT License. Copyright (c) 2024 Abdallah Mehiz",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            Heading(tr("Design inspired by", "Design inspiré de", "التصميم مستوحى من"))
+            DeveloperIcon(
+              devName = "Twezel",
+              image = null,
+              detail = "Progress Plus",
+              onClick = { platformUtils.openURI("https://github.com/Twezel") },
+            )
           }
         }
         HorizontalDivider()
@@ -162,11 +183,6 @@ object AboutScreen : Screen {
               icon = { Icon(Icons.Rounded.CollectionsBookmark, null) },
               onClick = { navigator.push(LibrariesScreen) },
             )
-            Preference(
-              title = { Text(stringResource(MR.strings.about_privacy_policy)) },
-              icon = { Icon(Icons.Rounded.Policy, null) },
-              onClick = { platformUtils.openURI("https://abdallahmehiz.github.io/progres/privacy.html") },
-            )
           }
           Row(
             modifier = Modifier.fillMaxWidth(),
@@ -182,41 +198,52 @@ object AboutScreen : Screen {
   }
 
   @Composable
-  fun DeveloperIcon(
+  private fun Heading(text: String) {
+    Text(
+      text,
+      style = MaterialTheme.typography.titleSmall,
+      fontWeight = FontWeight.Bold,
+      color = MaterialTheme.colorScheme.primary,
+      modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
+    )
+  }
+
+  /** A person's row, with their picture or else their initial. */
+  @Composable
+  private fun DeveloperIcon(
     devName: String,
-    image: DrawableResource,
-    socialLink: String,
-    onClick: (String) -> Unit,
+    image: DrawableResource?,
+    detail: String,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
   ) {
     Row(
-      modifier = modifier.height(IntrinsicSize.Min).clickable(onClick = { onClick(socialLink) }).fillMaxWidth()
-        .padding(horizontal = 16.dp, vertical = 8.dp),
+      modifier = modifier.clickable(onClick = onClick).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
       horizontalArrangement = Arrangement.spacedBy(16.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      Image(
-        painter = painterResource(image),
-        contentDescription = devName,
-        modifier = Modifier.size(36.dp).clip(CircleShape),
-        contentScale = ContentScale.Fit,
-        alignment = Alignment.Center,
-        alpha = 1f,
-      )
-      Column(verticalArrangement = Arrangement.Center) {
-        Text(
-          devName,
-          maxLines = 2,
-          textAlign = TextAlign.Center,
-          style = MaterialTheme.typography.bodyLarge,
+      if (image != null) {
+        Image(
+          painter = painterResource(image),
+          contentDescription = null,
+          modifier = Modifier.size(40.dp).clip(CircleShape),
+          contentScale = ContentScale.Crop,
         )
-        Text(
-          socialLink,
-          maxLines = 2,
-          textAlign = TextAlign.Center,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          style = MaterialTheme.typography.bodyMedium,
-        )
+      } else {
+        Box(
+          Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+          contentAlignment = Alignment.Center,
+        ) {
+          Text(
+            devName.take(1),
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            fontWeight = FontWeight.Bold,
+          )
+        }
+      }
+      Column {
+        Text(devName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+        Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
       }
     }
   }
