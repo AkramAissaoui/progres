@@ -27,6 +27,9 @@ class AppUpdateCheck(
   private val _isThereAnUpdate = MutableStateFlow(false)
   val isThereAnUpdate = _isThereAnUpdate.asStateFlow()
 
+  private val _latestTag = MutableStateFlow("")
+  val latestTag = _latestTag.asStateFlow()
+
   private val _status = MutableStateFlow(UpdateStatus.Checking)
   val status = _status.asStateFlow()
 
@@ -40,6 +43,7 @@ class AppUpdateCheck(
       val url = "https://api.github.com/repos/$owner/$repo/releases/latest"
       val latestRelease = client.get(url).body<GitHubRelease>()
       println("Latest release: ${latestRelease.tagName}")
+      _latestTag.update { latestRelease.tagName }
       if (latestRelease.tagName != currentTag) UpdateStatus.Available else UpdateStatus.UpToDate
     } catch (e: Exception) {
       e.printStackTrace()

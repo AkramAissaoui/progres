@@ -7,13 +7,14 @@ import android.content.Context
 import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.getSystemService
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
-import kotlinx.coroutines.delay
 import mehiz.abdallah.progres.R
 import mehiz.abdallah.progres.core.TAG
 import mehiz.abdallah.progres.i18n.MR
+import preferences.BasePreferences
 import utils.FirebaseUtils
 import utils.UpdateDownloadService
 
@@ -21,6 +22,7 @@ class AppUpdateCheckWorker(
   appContext: Context,
   workerParams: WorkerParameters,
   private val appUpdateCheck: AppUpdateCheck,
+  private val preferences: BasePreferences,
 ) : CoroutineWorker(appContext, workerParams) {
 
   companion object {
@@ -32,10 +34,15 @@ class AppUpdateCheckWorker(
     Log.d(TAG, "App update check started")
 
     return try {
-      delay(2000) // wait for the update check
-      if (appUpdateCheck.isThereAnUpdate.value) {
+      appUpdateCheck.check()
+      val latest = appUpdateCheck.latestTag.value
+      // one notification for each new version
+      if (appUpdateCheck.isThereAnUpdate.value && preferences.notifiedUpdate.get() != latest &&
+        NotificationManagerCompat.from(applicationContext).areNotificationsEnabled()
+      ) {
         Log.d(TAG, "New app update available")
         sendUpdateNotification()
+        preferences.notifiedUpdate.set(latest)
       } else {
         Log.d(TAG, "App is up to date")
       }

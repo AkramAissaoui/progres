@@ -155,25 +155,16 @@ object UpdatesWorkers {
 
   fun scheduleAppUpdateCheckWork(context: Context) {
     val appUpdateCheckRequest = PeriodicWorkRequestBuilder<AppUpdateCheckWorker>(
-      repeatInterval = 24,
-      repeatIntervalTimeUnit = TimeUnit.HOURS
-    ).build()
+      repeatInterval = 30,
+      repeatIntervalTimeUnit = TimeUnit.MINUTES
+    )
+      .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+      .build()
 
     WorkManager.getInstance(context)
       .enqueueUniquePeriodicWork(
         "app_update_check",
         ExistingPeriodicWorkPolicy.UPDATE,
-        appUpdateCheckRequest
-      )
-  }
-
-  fun runAppUpdateCheckWorkImmediately(context: Context) {
-    val appUpdateCheckRequest = OneTimeWorkRequestBuilder<AppUpdateCheckWorker>().build()
-
-    WorkManager.getInstance(context)
-      .enqueueUniqueWork(
-        "app_update_check_immediate",
-        ExistingWorkPolicy.REPLACE,
         appUpdateCheckRequest
       )
   }

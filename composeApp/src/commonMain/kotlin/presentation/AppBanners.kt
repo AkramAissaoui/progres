@@ -88,9 +88,11 @@ fun UpdateFeedback(modifier: Modifier = Modifier) {
   val checker = koinInject<AppUpdateCheck>()
   val available by checker.isThereAnUpdate.collectAsState()
   val state by UpdateDownload.state.collectAsState()
-  var dismissed by rememberSaveable { mutableStateOf(false) }
+  val latest by checker.latestTag.collectAsState()
+  // closing the message only hides that version, a newer one shows it again
+  var dismissedTag by rememberSaveable { mutableStateOf("") }
   val idle = state == UpdateState.Idle
-  if (idle && (!available || dismissed)) return
+  if (idle && (!available || dismissedTag == latest)) return
   Surface(
     onClick = { UpdateDownload.sheetOpen.value = true },
     shape = RoundedCornerShape(18.dp),
@@ -133,7 +135,7 @@ fun UpdateFeedback(modifier: Modifier = Modifier) {
             color = MaterialTheme.colorScheme.inversePrimary,
           )
         }
-        if (idle) IconButton(onClick = { dismissed = true }) { Icon(Icons.Rounded.Close, null) }
+        if (idle) IconButton(onClick = { dismissedTag = latest }) { Icon(Icons.Rounded.Close, null) }
       }
       (state as? UpdateState.Downloading)?.let {
         LinearProgressIndicator(

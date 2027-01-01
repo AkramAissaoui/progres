@@ -5,6 +5,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.Font
 import App
+import AppUpdateCheck
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
@@ -24,12 +25,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.work.BackoffPolicy
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import dev.icerock.moko.resources.desc.StringDesc
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import org.koin.compose.koinInject
 import preferences.BasePreferences
@@ -46,11 +54,13 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 
 private const val UI_SCALE = 0.87f
+private const val UPDATE_CHECK_MS = 5 * 60 * 1000L
 
 class MainActivity : ComponentActivity() {
   private val platformUtils by inject<PlatformUtils>()
   private var isLoading by mutableStateOf(false)
   private val preferences by inject<BasePreferences>()
+  private val updateCheck by inject<AppUpdateCheck>()
 
   // Draws the whole app, sheets and dialogs included, a bit smaller than the phone's default.
   // The phone's own font size setting still applies on top.
@@ -83,7 +93,16 @@ class MainActivity : ComponentActivity() {
       UpdatesWorkers.cancelGradeAlerts(this)
     }
     UpdatesWorkers.scheduleAppUpdateCheckWork(this)
-    UpdatesWorkers.runAppUpdateCheckWorkImmediately(this)
+
+    // while the app is on screen, look for a new version on every return and every few minutes
+    lifecycleScope.launch(Dispatchers.IO) {
+      repeatOnLifecycle(Lifecycle.State.RESUMED) {
+        while (true) {
+          updateCheck.check()
+          delay(UPDATE_CHECK_MS)
+        }
+      }
+    }
 
     WorkManager
       .getInstance(applicationContext)
