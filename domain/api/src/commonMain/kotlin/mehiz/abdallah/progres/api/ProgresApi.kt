@@ -4,6 +4,8 @@ package mehiz.abdallah.progres.api
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.plugins.HttpSend
+import io.ktor.client.plugins.plugin
 import io.ktor.client.request.accept
 import io.ktor.client.request.get
 import io.ktor.client.request.headers
@@ -11,6 +13,7 @@ import io.ktor.client.request.request
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.Headers
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
 import kotlinx.serialization.json.Json
 import mehiz.abdallah.progres.api.dto.AcademicDecisionDto
@@ -42,6 +45,21 @@ class ProgresApi(
   private val json: Json,
 ) {
   val bearerToken: (String) -> Headers = { Headers.build { append("authorization", it) } }
+
+  /** Returns a new token in place of a rejected one, or null when it can't. */
+  var renewToken: (suspend (rejected: String) -> String?)? = null
+
+  init {
+    // the server can end a session before its expiration date: sign in again and repeat the request once
+    client.plugin(HttpSend).intercept { request ->
+      val call = execute(request)
+      val rejected = request.headers["authorization"]
+      if (call.response.status != HttpStatusCode.Unauthorized || rejected == null) return@intercept call
+      val token = renewToken?.invoke(rejected) ?: return@intercept call
+      request.headers["authorization"] = token
+      execute(request)
+    }
+  }
 
   suspend fun login(id: String, password: String): UserAuthDto {
     val request = client.request(POST(Endpoints.Login(), body = """{"username": "$id", "password": "$password"}"""))

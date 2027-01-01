@@ -1,5 +1,7 @@
 package mehiz.abdallah.progres.domain
 
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.format.DateTimeComponents
 import mehiz.abdallah.progres.api.ProgresApi
@@ -17,6 +19,23 @@ class UserAuthUseCase(
   private val api: ProgresApi,
   private val userAuthDao: UserAuthDao,
 ) {
+  private val renewal = Mutex()
+
+  init {
+    api.renewToken = ::renewToken
+  }
+
+  private suspend fun renewToken(rejected: String): String? = renewal.withLock {
+    runCatching {
+      // another request may already have renewed it
+      val stored = getToken()
+      if (stored != rejected) return@runCatching stored
+      val password = getPassword() ?: return@runCatching null
+      refreshLogin(getUsername(), password)
+      getToken()
+    }.getOrNull()
+  }
+
   suspend fun login(id: String, password: String): UserAuthModel {
     return apiLogin(id, password).also { userAuthDao.insert(it) }.toUserAuthModel()
   }
@@ -62,7 +81,6 @@ class UserAuthUseCase(
 
   suspend fun refreshLogin(id: String, password: String) {
     val newAuth = apiLogin(id, password)
-    userAuthDao.deleteUserAuth()
     userAuthDao.insert(newAuth)
   }
 
