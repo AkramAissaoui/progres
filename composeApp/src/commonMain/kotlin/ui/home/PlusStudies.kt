@@ -1,5 +1,9 @@
 package ui.home
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import presentation.pageSlide
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -55,11 +59,16 @@ fun StudiesPage(
     section,
     onSection,
   )
-  when (section) {
-    0 -> Marks(data)
-    1 -> TranscriptPage(data, onSimulator)
-    2 -> Timetable(data)
-    else -> StatusPage()
+  val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+  AnimatedContent(targetState = section, transitionSpec = { pageSlide(rtl) }) { page ->
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+      when (page) {
+        0 -> Marks(data)
+        1 -> TranscriptPage(data, onSimulator)
+        2 -> Timetable(data)
+        else -> StatusPage()
+      }
+    }
   }
 }
 

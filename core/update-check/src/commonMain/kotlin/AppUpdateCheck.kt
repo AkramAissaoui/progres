@@ -15,6 +15,7 @@ import kotlinx.serialization.Serializable
 data class GitHubRelease(
   @SerialName("tag_name")
   val tagName: String,
+  val body: String? = null,
 )
 
 @Suppress("OPT_IN_USAGE")
@@ -30,6 +31,9 @@ class AppUpdateCheck(
   private val _latestTag = MutableStateFlow("")
   val latestTag = _latestTag.asStateFlow()
 
+  private val _latestNotes = MutableStateFlow("")
+  val latestNotes = _latestNotes.asStateFlow()
+
   private val _status = MutableStateFlow(UpdateStatus.Checking)
   val status = _status.asStateFlow()
 
@@ -43,6 +47,7 @@ class AppUpdateCheck(
       val url = "https://api.github.com/repos/$owner/$repo/releases/latest"
       val latestRelease = client.get(url).body<GitHubRelease>()
       println("Latest release: ${latestRelease.tagName}")
+      _latestNotes.update { latestRelease.body.orEmpty() }
       _latestTag.update { latestRelease.tagName }
       if (latestRelease.tagName != currentTag) UpdateStatus.Available else UpdateStatus.UpToDate
     } catch (e: Exception) {

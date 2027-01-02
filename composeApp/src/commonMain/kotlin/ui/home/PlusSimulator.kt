@@ -47,8 +47,9 @@ fun SimulatorSheet(
   onDismiss: () -> Unit,
 ) {
   val arabic = isArabic()
-  BlurBehind()
-  ModalBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.statusBarsPadding(), sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+  val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+  BlurBehind(sheet)
+  ModalBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.statusBarsPadding(), sheetState = sheet) {
     Column(
       Modifier.verticalScroll(rememberScrollState()).imePadding().padding(16.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp),

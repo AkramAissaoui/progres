@@ -1,12 +1,23 @@
 package ui.home
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
+import presentation.pageSlide
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.togetherWith
 import mehiz.abdallah.progres.domain.StudentCardUseCase
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -187,11 +198,21 @@ fun MainTabs(
   val seen by preferences.notificationsSeen.collectAsState()
   val unread = remember(log, seen) { NotificationLog.parse(log).any { it.time > (seen.toLongOrNull() ?: 0) } }
 
+  val haze = remember { HazeState() }
+  val glass = HazeStyle(
+    backgroundColor = MaterialTheme.colorScheme.background,
+    tint = HazeTint(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = .62f)),
+    blurRadius = 24.dp,
+    noiseFactor = 0f,
+    fallbackTint = HazeTint(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = .96f)),
+  )
+  val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+
   Scaffold(
     containerColor = MaterialTheme.colorScheme.background,
     topBar = {
       Row(
-        Modifier.statusBarsPadding().fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier.hazeEffect(haze, glass).statusBarsPadding().fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
@@ -228,15 +249,27 @@ fun MainTabs(
       UpdateFeedback()
         Surface(
           shape = RoundedCornerShape(24.dp),
-          color = MaterialTheme.colorScheme.surfaceContainer,
-          shadowElevation = 8.dp,
-          modifier = Modifier.navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
+          color = Color.Transparent,
+          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f)),
+          modifier = Modifier.navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)
+            .clip(RoundedCornerShape(24.dp)).hazeEffect(haze, glass),
         ) {
-          Row(Modifier.fillMaxWidth().padding(6.dp)) {
+          BoxWithConstraints(Modifier.fillMaxWidth().padding(6.dp)) {
+          // one highlight that glides between the tabs
+          val itemWidth = maxWidth / 4
+          val position by animateDpAsState(itemWidth * tab, spring(dampingRatio = .7f, stiffness = Spring.StiffnessMediumLow))
+          Box(Modifier.matchParentSize()) {
+            Box(
+              Modifier.offset(x = position).width(itemWidth).fillMaxHeight().clip(RoundedCornerShape(20.dp))
+                .background(MaterialTheme.colorScheme.primaryContainer),
+            )
+          }
+          Row(Modifier.fillMaxWidth()) {
             BarItem(Icons.Rounded.Home, tr("Home", "Accueil", "الرئيسية"), tab == HOME, Modifier.weight(1f)) { tab = HOME }
             BarItem(Icons.Rounded.Badge, tr("Cards", "Cartes", "بطاقاتي"), tab == CARD, Modifier.weight(1f)) { tab = CARD }
             BarItem(Icons.Rounded.School, tr("Studies", "Études", "الدراسة"), tab == STUDIES, Modifier.weight(1f)) { tab = STUDIES }
             BarItem(Icons.Rounded.Restaurant, tr("Meals", "Repas", "الإطعام"), tab == MEALS, Modifier.weight(1f)) { tab = MEALS }
+          }
           }
         }
       }
@@ -244,13 +277,27 @@ fun MainTabs(
   ) { padding ->
     val scroll = rememberScrollState()
     LaunchedEffect(tab) { scroll.scrollTo(0) }
+    val pull = rememberPullToRefreshState()
     PullToRefreshBox(
       isRefreshing = pulled && refreshing,
       onRefresh = { refresh(true) },
-      modifier = Modifier.padding(padding).fillMaxSize(),
+      state = pull,
+      indicator = {
+        PullToRefreshDefaults.Indicator(
+          state = pull,
+          isRefreshing = pulled && refreshing,
+          modifier = Modifier.align(Alignment.TopCenter).padding(top = padding.calculateTopPadding()),
+        )
+      },
+      modifier = Modifier.fillMaxSize().hazeSource(haze).background(MaterialTheme.colorScheme.background),
     ) {
       Column(
-        Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp),
+        Modifier.fillMaxSize().verticalScroll(scroll).padding(
+          start = 16.dp,
+          end = 16.dp,
+          top = padding.calculateTopPadding() + 12.dp,
+          bottom = padding.calculateBottomPadding() + 12.dp,
+        ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         val loaded = plus
@@ -264,10 +311,7 @@ fun MainTabs(
         // Each tab rises softly into place.
         AnimatedContent(
           targetState = tab,
-          transitionSpec = {
-            (fadeIn(tween(260, delayMillis = 60)) + slideInVertically(tween(320)) { it / 16 }) togetherWith
-              fadeOut(tween(90))
-          },
+          transitionSpec = { pageSlide(rtl) },
         ) { page ->
           Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             when (page) {
@@ -391,12 +435,8 @@ private fun RefreshIcon(spinning: Boolean) {
 @Composable
 private fun BarItem(icon: ImageVector, label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
   val color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-  val fill by animateColorAsState(
-    if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0f),
-    tween(250),
-  )
   Column(
-    modifier.clip(RoundedCornerShape(20.dp)).background(fill).clickable(onClick = onClick).padding(vertical = 8.dp),
+    modifier.clip(RoundedCornerShape(20.dp)).clickable(onClick = onClick).padding(vertical = 8.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
     Icon(icon, null, tint = color)

@@ -1,5 +1,6 @@
 package ui.home
 
+import presentation.languageMorph
 import AppUpdateCheck
 import UpdateStatus
 import androidx.compose.foundation.BorderStroke
@@ -86,13 +87,14 @@ fun ProfileSheet(data: HomeScreenUIData?, onDismiss: () -> Unit) {
   val preferences = koinInject<BasePreferences>()
   val platformUtils = koinInject<PlatformUtils>()
   var confirmLogout by remember { mutableStateOf(false) }
-  BlurBehind()
+  val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+  BlurBehind(sheet)
   ModalBottomSheet(
     onDismissRequest = onDismiss,
-    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    sheetState = sheet,
   ) {
     Column(
-      Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+      Modifier.languageMorph().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
       data?.let { Identity(it) }

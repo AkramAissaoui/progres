@@ -52,6 +52,7 @@ kotlin {
       // reads the debts answer, whose shape is not documented
       implementation(libs.ktor.serialization.kotlinx.json)
 
+      implementation(libs.haze)
       implementation(compose.ui)
       implementation(compose.runtime)
       implementation(compose.animation)

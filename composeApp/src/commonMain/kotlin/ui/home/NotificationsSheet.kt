@@ -57,10 +57,11 @@ fun NotificationsSheet(onDismiss: () -> Unit, onOpenMarks: () -> Unit, onOpenTra
   }
   val arabic = isArabic()
 
-  BlurBehind()
+  val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+  BlurBehind(sheet)
   ModalBottomSheet(
     onDismissRequest = onDismiss,
-    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    sheetState = sheet,
   ) {
     Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp)) {
       Row(verticalAlignment = Alignment.CenterVertically) {

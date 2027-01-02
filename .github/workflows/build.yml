@@ -44,7 +44,7 @@ jobs:
         if: env.SIGNING_KEYSTORE != ''
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "build-$BUILD_NUMBER" progres.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Build $BUILD_NUMBER" --notes "$(git log -1 --format=%s)" --latest
+        run: gh release create "build-$BUILD_NUMBER" progres.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Build $BUILD_NUMBER" --notes-file docs/whatsnew.md --latest
 
       - name: Signing key missing
         if: env.SIGNING_KEYSTORE == ''

@@ -1,4 +1,10 @@
 import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -19,7 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import cafe.adriel.voyager.navigator.Navigator
-import cafe.adriel.voyager.transitions.FadeTransition
+import cafe.adriel.voyager.transitions.ScreenTransition
 import com.dokar.sonner.Toaster
 import com.dokar.sonner.rememberToasterState
 import com.svenjacobs.reveal.RevealCanvas
@@ -35,6 +41,8 @@ import org.koin.dsl.module
 import preferences.BasePreferences
 import presentation.AppStateBanners
 import presentation.blurredBehindOverlays
+import presentation.languageMorph
+import presentation.UpdatePopup
 import presentation.theme.AppTheme
 import ui.home.HomeScreen
 import ui.onboarding.LoginScreen
@@ -70,7 +78,7 @@ fun App(onReady: () -> Unit, modifier: Modifier = Modifier) {
   }
   AppTheme {
     RevealCanvas(revealCanvasState) {
-      Column(modifier.blurredBehindOverlays()) {
+      Column(modifier.blurredBehindOverlays().languageMorph()) {
         AppStateBanners(
           noInternet = !state.isConnected && state.isMonitoring,
           cantReach = httpStatus !is Connectivity.Status.Connected && httpConnectivity.isMonitoring,
@@ -79,8 +87,12 @@ fun App(onReady: () -> Unit, modifier: Modifier = Modifier) {
         Navigator(screen = if (preferences.isLoggedIn.get()) HomeScreen else LoginScreen) {
           onReady()
           Box {
-            FadeTransition(
+            ScreenTransition(
               it,
+              transition = {
+                (fadeIn(tween(280, delayMillis = 60)) + scaleIn(tween(360), .92f))
+                  .togetherWith(fadeOut(tween(160)) + scaleOut(tween(260), 1.06f))
+              },
               modifier = if (isThereABannerVisible) {
                 Modifier.consumeWindowInsets(WindowInsets.statusBars)
               } else {
@@ -94,6 +106,7 @@ fun App(onReady: () -> Unit, modifier: Modifier = Modifier) {
           }
         }
       }
+      UpdatePopup()
       UpdateSheetHost()
       Toaster(toasterState, richColors = true)
     }

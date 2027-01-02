@@ -1,5 +1,8 @@
 package mehiz.abdallah.progres
 
+import android.content.res.Resources
+import presentation.LanguageMorph
+import presentation.LocalUiLang
 import presentation.theme.LocalAppFont
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
@@ -24,6 +27,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -109,7 +114,6 @@ class MainActivity : ComponentActivity() {
       .enqueueUniquePeriodicWork("auth_refresh", ExistingPeriodicWorkPolicy.UPDATE, authRefreshWorker)
 
     applyLanguage()
-    val startLanguage = preferences.language.get()
 
     setContent {
       val preferences = koinInject<BasePreferences>()
@@ -122,28 +126,31 @@ class MainActivity : ComponentActivity() {
         ) { darkMode == DarkMode.Dark || (darkMode == DarkMode.System && isSystemInDarkTheme) },
       )
       val language by preferences.language.collectAsState()
+      // The language is swapped in place, hidden in the middle of a short blur, without a restart.
+      var shown by remember { mutableStateOf(language) }
       LaunchedEffect(language) {
-        if (language != startLanguage) {
-          recreate()
-          // cross-fade instead of the window blinking while it restarts
-          @Suppress("DEPRECATION")
-          overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+        if (language != shown) {
+          LanguageMorph.out()
+          applyLanguage()
+          shown = language
+          withFrameNanos { }
         }
+        LanguageMorph.back()
       }
-      val direction = if (language.locale?.startsWith("ar") == true) {
-        LayoutDirection.Rtl
-      } else if (language.locale != null) {
-        LayoutDirection.Ltr
-      } else {
-        LocalLayoutDirection.current
-      }
+      val rtl = shown.locale?.startsWith("ar")
+        ?: (Resources.getSystem().configuration.layoutDirection == Configuration.SCREENLAYOUT_LAYOUTDIR_RTL shr 6)
+      val direction = if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr
       val font = FontFamily(
         Font(R.font.cairo_regular, FontWeight.Normal),
         Font(R.font.cairo_medium, FontWeight.Medium),
         Font(R.font.cairo_semibold, FontWeight.SemiBold),
         Font(R.font.cairo_bold, FontWeight.Bold),
       )
-      CompositionLocalProvider(LocalLayoutDirection provides direction, LocalAppFont provides font) {
+      CompositionLocalProvider(
+        LocalLayoutDirection provides direction,
+        LocalAppFont provides font,
+        LocalUiLang provides shown,
+      ) {
         App(onReady = { isLoading = false })
       }
     }
@@ -169,13 +176,18 @@ class MainActivity : ComponentActivity() {
   @Suppress("DEPRECATION")
   private fun applyLanguage() {
     val tag = preferences.language.get().locale
+    val config = resources.configuration
     if (tag == null) {
+      // back to the phone's language, which a previous choice may have replaced
+      val system = Resources.getSystem().configuration.locale
+      Locale.setDefault(system)
+      config.setLocale(system)
+      resources.updateConfiguration(config, resources.displayMetrics)
       StringDesc.localeType = StringDesc.LocaleType.System
       return
     }
     val locale = Locale.forLanguageTag(tag)
     Locale.setDefault(locale)
-    val config = resources.configuration
     config.setLocale(locale)
     resources.updateConfiguration(config, resources.displayMetrics)
     StringDesc.localeType = StringDesc.LocaleType.Custom(locale.language)

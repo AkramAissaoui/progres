@@ -141,7 +141,7 @@ fun LoginScreen(
   var isLoading by remember { mutableStateOf(false) }
   var isPasswordVisible by remember { mutableStateOf(false) }
   var error by remember { mutableStateOf<String?>(null) }
-  // Saveable: changing the language restarts the screen, and the confirmation must survive that.
+  // Saveable so the confirmation survives the screen being rebuilt.
   var languageChanged by rememberSaveable { mutableStateOf(false) }
   val updatedOnLoginPress by rememberUpdatedState(onLoginPress)
   val wrongLogin = tr("Wrong number or password", "Numéro ou mot de passe incorrect", "رقم التسجيل أو كلمة المرور خاطئة")
@@ -195,16 +195,6 @@ fun LoginScreen(
 
   var shown by remember { mutableStateOf(false) }
   LaunchedEffect(Unit) { shown = true }
-  // A new language fades the page out first; the restarted screen then fades back in.
-  var picked by remember { mutableStateOf<Language?>(null) }
-  LaunchedEffect(picked) {
-    val language = picked ?: return@LaunchedEffect
-    shown = false
-    delay(260)
-    preferences.language.set(language)
-    picked = null
-    shown = true
-  }
   val appear by animateFloatAsState(if (shown) 1f else 0f, tween(if (shown) 450 else 240))
 
   Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -233,7 +223,7 @@ fun LoginScreen(
           current = preferences.language.collectAsState().value,
           onPick = {
             languageChanged = true
-            picked = it
+            preferences.language.set(it)
           },
         )
       }

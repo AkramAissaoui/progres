@@ -76,10 +76,11 @@ fun UpdateSheetHost() {
   val state by UpdateDownload.state.collectAsState()
   val platformUtils = koinInject<PlatformUtils>()
   val close = { UpdateDownload.sheetOpen.value = false }
-  BlurBehind()
+  val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+  BlurBehind(sheet)
   ModalBottomSheet(
     onDismissRequest = close,
-    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    sheetState = sheet,
   ) {
     Column(
       Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 16.dp),

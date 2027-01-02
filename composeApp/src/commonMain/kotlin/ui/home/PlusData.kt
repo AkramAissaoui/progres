@@ -1,5 +1,6 @@
 package ui.home
 
+import presentation.LocalUiLang
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import androidx.compose.runtime.Composable
@@ -21,14 +22,20 @@ import kotlin.math.roundToInt
 
 /** Picks the text for the current app language. */
 @Composable
-fun tr(en: String, fr: String, ar: String): String = when (stringResource(MR.strings.ui_lang)) {
-  "fr" -> fr
-  "ar" -> ar
-  else -> en
+fun tr(en: String, fr: String, ar: String): String {
+  LocalUiLang.current // read so the text changes the moment the language does
+  return when (stringResource(MR.strings.ui_lang)) {
+    "fr" -> fr
+    "ar" -> ar
+    else -> en
+  }
 }
 
 @Composable
-fun isArabic(): Boolean = stringResource(MR.strings.ui_lang) == "ar"
+fun isArabic(): Boolean {
+  LocalUiLang.current
+  return stringResource(MR.strings.ui_lang) == "ar"
+}
 
 fun Double.mark(): String {
   val cents = (this * 100).roundToInt()

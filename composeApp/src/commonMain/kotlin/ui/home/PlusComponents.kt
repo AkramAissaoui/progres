@@ -1,5 +1,18 @@
 package ui.home
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import presentation.pressScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -32,15 +45,22 @@ fun Panel(
   onClick: (() -> Unit)? = null,
   content: @Composable ColumnScope.() -> Unit,
 ) {
+  val interaction = remember { MutableInteractionSource() }
   Surface(
     shape = RoundedCornerShape(16.dp),
     color = MaterialTheme.colorScheme.surfaceContainer,
     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .4f)),
     shadowElevation = 1.dp,
-    modifier = modifier.fillMaxWidth(),
+    modifier = modifier.fillMaxWidth().then(if (onClick != null) Modifier.pressScale(interaction) else Modifier),
   ) {
     Column(
-      Modifier.then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(16.dp),
+      Modifier.then(
+        if (onClick != null) {
+          Modifier.clickable(interaction, LocalIndication.current, onClick = onClick)
+        } else {
+          Modifier
+        },
+      ).padding(16.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp),
       content = content,
     )
@@ -75,33 +95,48 @@ fun Pill(text: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = n
   )
 }
 
-/** Row of choices where the selected one is filled, like a segmented control. */
+/** Row of choices where a highlight glides to the selected one. */
 @Composable
 fun Segments(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
-  Row(
+  BoxWithConstraints(
     modifier
       .fillMaxWidth()
       .clip(RoundedCornerShape(18.dp))
       .background(MaterialTheme.colorScheme.surfaceContainerHighest)
       .padding(4.dp),
-    horizontalArrangement = Arrangement.spacedBy(4.dp),
   ) {
-    labels.forEachIndexed { index, label ->
-      val active = index == selected
-      Text(
-        label,
-        textAlign = TextAlign.Center,
-        maxLines = 1,
-        style = MaterialTheme.typography.labelMedium,
-        fontWeight = FontWeight.Bold,
-        color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier
-          .weight(1f)
-          .clip(RoundedCornerShape(14.dp))
-          .background(if (active) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerHighest)
-          .clickable { onSelect(index) }
-          .padding(vertical = 12.dp, horizontal = 2.dp),
-      )
+    val width = maxWidth / labels.size
+    val position by animateDpAsState(
+      width * selected.coerceAtLeast(0),
+      spring(dampingRatio = .72f, stiffness = Spring.StiffnessMediumLow),
+    )
+    if (selected >= 0) {
+      Box(Modifier.matchParentSize()) {
+        Box(
+          Modifier.offset(x = position).width(width).fillMaxHeight().clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer),
+        )
+      }
+    }
+    Row(Modifier.fillMaxWidth()) {
+      labels.forEachIndexed { index, label ->
+        val color by animateColorAsState(
+          if (index == selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+          label,
+          textAlign = TextAlign.Center,
+          maxLines = 1,
+          style = MaterialTheme.typography.labelMedium,
+          fontWeight = FontWeight.Bold,
+          color = color,
+          modifier = Modifier
+            .weight(1f)
+            .clip(RoundedCornerShape(14.dp))
+            .clickable { onSelect(index) }
+            .padding(vertical = 12.dp, horizontal = 2.dp),
+        )
+      }
     }
   }
 }
