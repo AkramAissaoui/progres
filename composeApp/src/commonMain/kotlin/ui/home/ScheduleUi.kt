@@ -164,7 +164,7 @@ fun Timetable(data: PlusData, onFetch: () -> Unit) {
       Text(tr("Show the ${hidden.size} hidden again", "Réafficher les ${hidden.size} masqués", "إظهار المخفية (${hidden.size})"))
     }
   }
-  ScheduleTools(data, edits, ::change)
+  ScheduleTools(data, kind == 1, edits, ::change)
   Reminders()
 
   editing?.let { current ->
@@ -226,7 +226,7 @@ private fun ClassCard(item: ClassItem, arabic: Boolean, running: Boolean, next: 
 }
 
 @Composable
-private fun ScheduleTools(data: PlusData, edits: ScheduleEdits, change: (ScheduleEdits) -> Unit) {
+private fun ScheduleTools(data: PlusData, exams: Boolean, edits: ScheduleEdits, change: (ScheduleEdits) -> Unit) {
   val platformUtils = koinInject<PlatformUtils>()
   var importing by remember { mutableStateOf(false) }
   val arabic = isArabic()
@@ -237,6 +237,10 @@ private fun ScheduleTools(data: PlusData, edits: ScheduleEdits, change: (Schedul
     "Mon emploi du temps. Copiez tout ce message puis touchez Importer dans l'application.",
     "جدولي. انسخ الرسالة كاملة ثم اضغط استيراد في التطبيق.",
   )
+  // Classes or exams, whichever list is open.
+  val shareable = if (exams) data.examDates.any { it.date != null } else data.classes.isNotEmpty()
+  val shareText = { message + "\n\n" + if (exams) examsCode(data.examDates) else classesCode(data.classes) }
+  val copied = tr("Copied", "Copié", "تم النسخ")
   val imageTitle = tr("Timetable", "Emploi du temps", "جدول الحصص")
   val examsTitle = tr("Exams", "Examens", "الامتحانات")
   val dayNames = algerianSortedDayOfWeek.associateWith { dayName(it) }
@@ -244,16 +248,24 @@ private fun ScheduleTools(data: PlusData, edits: ScheduleEdits, change: (Schedul
   SectionTitle(tr("Share and save", "Partager et enregistrer", "المشاركة والحفظ"))
   Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     OutlinedButton(
+      onClick = { if (shareable) platformUtils.shareText(shareText()) else platformUtils.toast(nothing) },
+      shape = RoundedCornerShape(14.dp),
+      modifier = Modifier.weight(1f),
+    ) { Text(tr("Share code", "Partager le code", "مشاركة الرمز"), maxLines = 1) }
+    OutlinedButton(
       onClick = {
-        if (empty) {
-          platformUtils.toast(nothing)
+        if (shareable) {
+          platformUtils.copyTextToClipboard(shareText())
+          platformUtils.toast(copied)
         } else {
-          platformUtils.shareText(message + "\n\n" + shareCode(data.classes, data.examDates))
+          platformUtils.toast(nothing)
         }
       },
       shape = RoundedCornerShape(14.dp),
       modifier = Modifier.weight(1f),
-    ) { Text(tr("Share", "Partager", "مشاركة"), maxLines = 1) }
+    ) { Text(tr("Copy code", "Copier le code", "نسخ الرمز"), maxLines = 1) }
+  }
+  Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     OutlinedButton(onClick = { importing = true }, shape = RoundedCornerShape(14.dp), modifier = Modifier.weight(1f)) {
       Text(tr("Import", "Importer", "استيراد"), maxLines = 1)
     }
@@ -289,6 +301,7 @@ private fun ImportDialog(edits: ScheduleEdits, data: PlusData, change: (Schedule
   var text by remember { mutableStateOf("") }
   val clipboard = LocalClipboardManager.current
   val read = remember(text) { readShareCode(text) }
+  val fresh = read?.without(data.classes, data.examDates)
   BlurBehind()
   AlertDialog(
     onDismissRequest = onClose,
@@ -304,11 +317,14 @@ private fun ImportDialog(edits: ScheduleEdits, data: PlusData, change: (Schedule
         )
         TextButton(onClick = { text = clipboard.getText()?.text.orEmpty() }) { Text(tr("Paste", "Coller", "لصق")) }
         when {
-          read != null -> Text(
+          read != null && fresh != null -> Text(
             tr(
-              "Found ${read.classes.size} classes and ${read.exams.size} exams",
-              "${read.classes.size} cours et ${read.exams.size} examens trouvés",
-              "وجدنا ${read.classes.size} حصص و ${read.exams.size} امتحانات",
+              "Found ${read.classes.size} classes and ${read.exams.size} exams, " +
+                "${fresh.classes.size + fresh.exams.size} new",
+              "${read.classes.size} cours et ${read.exams.size} examens trouvés, " +
+                "dont ${fresh.classes.size + fresh.exams.size} nouveaux",
+              "وجدنا ${read.classes.size} حصص و ${read.exams.size} امتحانات، " +
+                "الجديد منها ${fresh.classes.size + fresh.exams.size}",
             ),
           )
           text.isNotBlank() -> Text(tr("No timetable in this text", "Aucun emploi du temps dans ce texte", "لا يوجد جدول في هذا النص"))
@@ -324,7 +340,8 @@ private fun ImportDialog(edits: ScheduleEdits, data: PlusData, change: (Schedule
             var new = edits
             if (it.classes.isNotEmpty()) data.classes.forEach { old -> new = new.remove(old.key, old.origin) }
             if (it.exams.isNotEmpty()) data.examDates.forEach { old -> new = new.remove(old.key, old.origin) }
-            change(new.copy(classes = new.classes + it.classes, exams = new.exams + it.exams))
+            val added = it.without(emptyList(), emptyList())
+            change(new.copy(classes = new.classes + added.classes, exams = new.exams + added.exams))
           }
           onClose()
         },
@@ -332,9 +349,9 @@ private fun ImportDialog(edits: ScheduleEdits, data: PlusData, change: (Schedule
     },
     dismissButton = {
       TextButton(
-        enabled = read != null,
+        enabled = fresh != null && fresh.classes.size + fresh.exams.size > 0,
         onClick = {
-          read?.let { change(edits.copy(classes = edits.classes + it.classes, exams = edits.exams + it.exams)) }
+          fresh?.let { change(edits.copy(classes = edits.classes + it.classes, exams = edits.exams + it.exams)) }
           onClose()
         },
       ) { Text(tr("Add to mine", "Ajouter", "إضافة إلى جدولي")) }

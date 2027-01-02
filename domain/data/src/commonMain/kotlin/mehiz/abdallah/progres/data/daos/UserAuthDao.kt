@@ -54,6 +54,8 @@ class UserAuthDao(
     return queries.getBase64EncodedPassword().executeAsOneOrNull()?.password64
   }
 
+  fun hasUser(): Boolean = queries.getToken().executeAsOneOrNull() != null
+
   suspend fun deleteUserAuth() {
     queries.deleteUserAuth()
   }

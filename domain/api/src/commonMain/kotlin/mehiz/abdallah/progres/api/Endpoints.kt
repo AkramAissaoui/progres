@@ -21,11 +21,13 @@ enum class Endpoints(private val endpoint: String, private val baseUrl: String =
   GetAcademicTranscripts("/api/infos/bac/{uuid}/dias/{cardId}/periode/bilans"),
   GetAcademicDecision("/api/infos/bac/{uuid}/dia/{cardId}/annuel/bilan"),
   GetCCGrades("/api/infos/controleContinue/dia/{cardId}/notesCC"),
-  GetCurrentAcademicYear("/api/infos/AnneeAcademicqueEncours"),
+  GetCurrentAcademicYear("/api/infos/AnneeAcademiqueEncours"),
   GetAcademicPeriods("/api/infos/niveau/{yearId}/periodes"),
   GetAcademicVacations("/api/infos/congeacademiques/{uuid}"), // returns 403 on all requests rn
   GetDischarges("/api/{uuid}/qitus", QUITTANCE_URL),
   GetDebts("/api/infos/dettes/{uuid}"),
+  PostExamAppeal("/api/infos/noteExamens/dia/{diaId}/{mcId}/recours/{motif}"),
+  PostCCAppeal("/api/infos/noteCC/dia/{diaId}/{mcId}/recours/{motif}"),
   ;
 
   // Wanted to use String.format() but that is only for jvm :pain:

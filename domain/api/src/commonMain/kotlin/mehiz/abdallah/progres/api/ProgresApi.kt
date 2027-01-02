@@ -14,6 +14,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.Headers
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.encodeURLPathPart
 import io.ktor.http.isSuccess
 import kotlinx.serialization.json.Json
 import mehiz.abdallah.progres.api.dto.AcademicDecisionDto
@@ -28,6 +29,7 @@ import mehiz.abdallah.progres.api.dto.ExamGradeDto
 import mehiz.abdallah.progres.api.dto.ExamScheduleDto
 import mehiz.abdallah.progres.api.dto.GroupDto
 import mehiz.abdallah.progres.api.dto.IndividualInfoDto
+import mehiz.abdallah.progres.api.dto.LoginRequest
 import mehiz.abdallah.progres.api.dto.StudentCardDto
 import mehiz.abdallah.progres.api.dto.SubjectDto
 import mehiz.abdallah.progres.api.dto.SubjectScheduleDto
@@ -69,7 +71,7 @@ class ProgresApi(
   }
 
   suspend fun login(id: String, password: String): UserAuthDto {
-    val request = client.request(POST(Endpoints.Login(), body = """{"username": "$id", "password": "$password"}"""))
+    val request = client.request(POST(Endpoints.Login(), body = json.encodeToString(LoginRequest.serializer(), LoginRequest(id, password))))
     return if (!request.status.isSuccess()) throw Exception(request.bodyAsText()) else request.body()
   }
 
@@ -209,6 +211,16 @@ class ProgresApi(
     val request = client.request(GET(Endpoints.GetDebts(uuid), bearerToken(token)))
     if (!request.status.isSuccess()) throw Exception("HTTP ${request.status.value}")
     return request.bodyAsText()
+  }
+
+  /** Files a grade appeal. [motif] is 1 for a wrong mark and 2 for a missing one. */
+  suspend fun submitAppeal(exam: Boolean, diaId: Long, mcId: Long, motif: Int, token: String) {
+    val endpoint = if (exam) Endpoints.PostExamAppeal else Endpoints.PostCCAppeal
+    val url = endpoint(diaId, mcId, motif.toString().encodeURLPathPart())
+    val request = client.request(POST(url, body = "", headers = bearerToken(token)))
+    if (!request.status.isSuccess()) {
+      throw Exception("HTTP ${request.status.value} ${request.bodyAsText().take(200)}".trim())
+    }
   }
 
   suspend fun getDischargeState(uuid: Uuid): DischargeDto? {

@@ -1,5 +1,6 @@
 package mehiz.abdallah.progres.domain
 
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.LocalDateTime
@@ -10,14 +11,16 @@ import mehiz.abdallah.progres.data.db.UserAuthTable
 import mehiz.abdallah.progres.domain.models.UserAuthModel
 import mehiz.abdallah.progres.domain.models.toUserAuthModel
 import mehiz.abdallah.progres.domain.models.toUserAuthTable
-import kotlin.io.encoding.Base64
-import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
+
+private const val LOGIN_ATTEMPTS = 3
+private const val RETRY_DELAY_MS = 800L
 
 class UserAuthUseCase(
   private val api: ProgresApi,
   private val userAuthDao: UserAuthDao,
+  private val cipher: PasswordCipher,
 ) {
   private val renewal = Mutex()
 
@@ -41,25 +44,36 @@ class UserAuthUseCase(
   }
 
   private suspend fun apiLogin(id: String, password: String): UserAuthTable {
-    return try {
-      val userAuth = api.login(id, password)
-      userAuth.toUserAuthTable(password)
-    } catch (e: Exception) {
-      if (e.message == "Connection reset") {
-        apiLogin(id, password)
-      } else {
-        throw e
+    var attempt = 1
+    while (true) {
+      try {
+        return api.login(id, password).toUserAuthTable(cipher.protect(password))
+      } catch (e: Exception) {
+        if (e.message != "Connection reset" || attempt >= LOGIN_ATTEMPTS) throw e
+        attempt++
+        delay(RETRY_DELAY_MS)
       }
     }
+  }
+
+  fun hasAccount(): Boolean = userAuthDao.hasUser()
+
+  /** Encrypts a password that an older version saved as plain Base64. */
+  suspend fun protectStoredPassword() {
+    if (!hasAccount()) return
+    val user = userAuthDao.getUserAuth()
+    val stored = user.password64 ?: return
+    if (':' in stored) return
+    val protected = cipher.reveal(stored)?.let(cipher::protect) ?: return
+    userAuthDao.insert(user.copy(password64 = protected))
   }
 
   suspend fun getUsername(): String {
     return userAuthDao.getUsername()
   }
 
-  @OptIn(ExperimentalEncodingApi::class)
   suspend fun getPassword(): String? {
-    return userAuthDao.getBase64EncodedPassword()?.let(Base64::decode)?.decodeToString()
+    return userAuthDao.getBase64EncodedPassword()?.let(cipher::reveal)
   }
 
   suspend fun getToken(): String {

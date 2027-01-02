@@ -4,8 +4,6 @@ package mehiz.abdallah.progres.domain.models
 
 import mehiz.abdallah.progres.api.dto.UserAuthDto
 import mehiz.abdallah.progres.data.db.UserAuthTable
-import kotlin.io.encoding.Base64
-import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -30,8 +28,7 @@ fun UserAuthTable.toUserAuthModel(): UserAuthModel {
   )
 }
 
-@OptIn(ExperimentalEncodingApi::class)
-fun UserAuthDto.toUserAuthTable(password: String): UserAuthTable {
+fun UserAuthDto.toUserAuthTable(protectedPassword: String?): UserAuthTable {
   return UserAuthTable(
     individualId = individualId,
     token = token,
@@ -40,6 +37,7 @@ fun UserAuthDto.toUserAuthTable(password: String): UserAuthTable {
     uuid = uuid,
     establishmentId = establishmentId,
     userName = userName,
-    password64 = Base64.encode(password.encodeToByteArray())
+    // despite its name, the column now holds the encrypted password
+    password64 = protectedPassword
   )
 }

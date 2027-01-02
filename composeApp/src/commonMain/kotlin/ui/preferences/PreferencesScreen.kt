@@ -140,6 +140,7 @@ object PreferencesScreen : Screen {
             icon = { Icon(Icons.AutoMirrored.Rounded.Logout, null) },
             onClick = {
               scope.launch(Dispatchers.IO) {
+                platformUtils.stopAccountWork()
                 accountUseCase.logout()
                 preferences.isLoggedIn.set(false)
                 navigator.replaceAll(LoginScreen)

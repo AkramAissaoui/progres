@@ -199,27 +199,130 @@ private fun examFrom(o: JsonObject?): ExamItem? = runCatching {
   )
 }.getOrNull()
 
-private const val SHARE_PREFIX = "WEBETU-TIMETABLE-1:"
+private const val CLASSES_PREFIX = "PROGRES-CLASSES-V1:"
+private const val EXAMS_PREFIX = "PROGRES-EXAMS-V1:"
+private val CODE = Regex("PROGRES-(CLASSES|EXAMS)-V1:([A-Za-z0-9_-]+)")
+private val TIME = Regex("([01]\\d|2[0-3]):[0-5]\\d")
+private val DATE = Regex("\\d{4}-\\d{2}-\\d{2}")
+private const val MAX_CLASSES = 60
+private const val MAX_EXAMS = 40
+private const val MAX_CODE = 60_000
 
-/** The visible timetable as a short message a classmate can paste into their app. */
 @OptIn(ExperimentalEncodingApi::class)
-fun shareCode(classes: List<ClassItem>, exams: List<ExamItem>): String {
-  val body = ScheduleEdits(classes = classes, exams = exams).encode()
-  return SHARE_PREFIX + Base64.UrlSafe.encode(body.encodeToByteArray())
+private val shareBase64 = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT_OPTIONAL)
+
+@OptIn(ExperimentalEncodingApi::class)
+private fun code(prefix: String, items: List<JsonObject>): String {
+  val body = buildJsonObject { put("items", JsonArray(items)) }.toString()
+  return prefix + shareBase64.encode(body.encodeToByteArray())
 }
 
-/** Finds the code inside a pasted message. Every entry comes back as the student's own. */
+/** The class timetable as a short text a classmate can paste into their app. */
+fun classesCode(classes: List<ClassItem>) = code(
+  CLASSES_PREFIX,
+  classes.take(MAX_CLASSES).map {
+    buildJsonObject {
+      put("title", it.latin.trim().take(80))
+      put("ar", it.arabic.trim().take(80))
+      put("day", it.day.ordinal)
+      it.start?.let { time -> put("start", time.hhmm()) }
+      it.end?.let { time -> put("end", time.hhmm()) }
+      put("type", it.type.take(20))
+      it.room?.let { room -> put("room", room.take(40)) }
+    }
+  },
+)
+
+/** The exam dates in the same form. Exams without a date are left out. */
+fun examsCode(exams: List<ExamItem>) = code(
+  EXAMS_PREFIX,
+  exams.filter { it.date != null }.take(MAX_EXAMS).map {
+    buildJsonObject {
+      put("title", it.latin.trim().take(80))
+      put("ar", it.arabic.trim().take(80))
+      put("date", it.date.toString())
+      it.start?.let { time -> put("start", time.hhmm()) }
+      it.room?.let { room -> put("room", room.take(40)) }
+    }
+  },
+)
+
+private fun LocalTime.hhmm() = "${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}"
+
+private fun JsonObject.label(name: String, max: Int) = text(name)?.trim()?.take(max)?.ifEmpty { null }
+
+/** An absent time is fine, a badly written one is not. */
+private fun JsonObject.clock(name: String): LocalTime? = text(name)?.let {
+  require(TIME.matches(it))
+  LocalTime.parse(it)
+}
+
+/** What a pasted code holds: either classes or exams. */
+data class Shared(val classes: List<ClassItem> = emptyList(), val exams: List<ExamItem> = emptyList())
+
+/** Finds a code inside a pasted message. One bad entry rejects the whole code. */
 @OptIn(ExperimentalEncodingApi::class)
-fun readShareCode(text: String): ScheduleEdits? = runCatching {
-  val code = text.substringAfter(SHARE_PREFIX, "").takeWhile { it.isLetterOrDigit() || it in "-_=" }
-  require(code.isNotEmpty() && code.length < 100_000)
-  val read = ScheduleEdits.decode(Base64.UrlSafe.decode(code).decodeToString())
+fun readShareCode(text: String): Shared? = runCatching {
+  val match = CODE.find(text.take(MAX_CODE))!!
+  val root = Json.parseToJsonElement(shareBase64.decode(match.groupValues[2]).decodeToString()) as JsonObject
+  val items = (root["items"] as JsonArray).map { it as JsonObject }
   val stamp = newKey()
-  ScheduleEdits(
-    classes = read.classes.take(80).mapIndexed { i, it -> it.copy(key = "$stamp-c$i", origin = Origin.CUSTOM) },
-    exams = read.exams.take(60).mapIndexed { i, it -> it.copy(key = "$stamp-e$i", origin = Origin.CUSTOM) },
-  ).takeIf { it.classes.isNotEmpty() || it.exams.isNotEmpty() }
+  if (match.groupValues[1] == "CLASSES") {
+    require(items.size in 1..MAX_CLASSES)
+    Shared(
+      classes = items.mapIndexed { i, o ->
+        val title = requireNotNull(o.label("title", 80))
+        val day = o.text("day")!!.toInt()
+        require(day in 0..6)
+        val start = o.clock("start")
+        val type = o.label("type", 20).orEmpty()
+        ClassItem(
+          key = "$stamp-c$i",
+          latin = title,
+          arabic = o.label("ar", 80) ?: title,
+          day = DayOfWeek.entries[day],
+          start = start,
+          end = o.clock("end")?.takeIf { start != null && it > start },
+          type = type,
+          room = o.label("room", 40),
+          origin = Origin.CUSTOM,
+        )
+      },
+    )
+  } else {
+    require(items.size in 1..MAX_EXAMS)
+    Shared(
+      exams = items.mapIndexed { i, o ->
+        val title = requireNotNull(o.label("title", 80))
+        val date = o.text("date")!!
+        require(DATE.matches(date))
+        ExamItem(
+          key = "$stamp-e$i",
+          latin = title,
+          arabic = o.label("ar", 80) ?: title,
+          date = LocalDate.parse(date),
+          start = o.clock("start"),
+          room = o.label("room", 40),
+          origin = Origin.CUSTOM,
+        )
+      },
+    )
+  }
 }.getOrNull()
+
+private fun ClassItem.identity() = "${day.ordinal}|$start|${latin.trim().lowercase()}"
+
+private fun ExamItem.identity() = "$date|$start|${latin.trim().lowercase()}"
+
+/** The entries of a code that are not already in the timetable, each once. */
+fun Shared.without(classes: List<ClassItem>, exams: List<ExamItem>): Shared {
+  val knownClasses = classes.map { it.identity() }.toSet()
+  val knownExams = exams.map { it.identity() }.toSet()
+  return Shared(
+    this.classes.distinctBy { it.identity() }.filter { it.identity() !in knownClasses },
+    this.exams.distinctBy { it.identity() }.filter { it.identity() !in knownExams },
+  )
+}
 
 /** Classes: 15 minutes ahead, for two weeks. Exams: the evening before and two hours ahead. */
 fun reminders(

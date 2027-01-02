@@ -1,6 +1,7 @@
 package mehiz.abdallah.progres.api.dto
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 @Serializable
 data class ExamGradeDto(
@@ -19,4 +20,6 @@ data class ExamGradeDto(
   val rattachementMcId: Long,
   val ueCode: String? = null,
   val ueNatureLlFr: String? = null,
+  // only read when an appeal is sent
+  val recoursDemande: JsonElement? = null,
 )

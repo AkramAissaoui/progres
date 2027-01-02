@@ -34,10 +34,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import androidx.work.BackoffPolicy
-import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.PeriodicWorkRequestBuilder
-import androidx.work.WorkManager
 import dev.icerock.moko.resources.desc.StringDesc
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -49,13 +45,11 @@ import preferences.BasePreferences
 import preferences.preference.collectAsState
 import presentation.UpdateDownload
 import presentation.theme.DarkMode
-import utils.AuthRefreshWorker
 import utils.PlatformUtils
+import mehiz.abdallah.progres.domain.UserAuthUseCase
 import utils.UpdateDownloadService
 import utils.UpdatesWorkers
-import java.time.Duration
 import java.util.Locale
-import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 
 private const val UI_SCALE = 0.87f
@@ -66,6 +60,7 @@ class MainActivity : ComponentActivity() {
   private var isLoading by mutableStateOf(false)
   private val preferences by inject<BasePreferences>()
   private val updateCheck by inject<AppUpdateCheck>()
+  private val userAuth by inject<UserAuthUseCase>()
 
   // Draws the whole app, sheets and dialogs included, a bit smaller than the phone's default.
   // The phone's own font size setting still applies on top.
@@ -80,22 +75,11 @@ class MainActivity : ComponentActivity() {
     installSplashScreen().setKeepOnScreenCondition { isLoading }
     platformUtils.updateContext(this)
     if (savedInstanceState == null) showUpdateIfAsked(intent)
-    val authRefreshWorker = PeriodicWorkRequestBuilder<AuthRefreshWorker>(
-      repeatInterval = 1,
-      repeatIntervalTimeUnit = TimeUnit.DAYS,
-    )
-      .apply {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-          setBackoffCriteria(BackoffPolicy.LINEAR, Duration.ofDays(7))
-          setInitialDelay(Duration.ofDays(7))
-        }
-      }
-      .build()
-
-    if (preferences.gradeAlerts.get()) {
-      UpdatesWorkers.scheduleGradeAlerts(this)
+    if (preferences.isLoggedIn.get() && userAuth.hasAccount()) {
+      platformUtils.startAccountWork(preferences.gradeAlerts.get())
+      lifecycleScope.launch(Dispatchers.IO) { runCatching { userAuth.protectStoredPassword() } }
     } else {
-      UpdatesWorkers.cancelGradeAlerts(this)
+      platformUtils.stopAccountWork()
     }
     UpdatesWorkers.scheduleAppUpdateCheckWork(this)
 
@@ -108,10 +92,6 @@ class MainActivity : ComponentActivity() {
         }
       }
     }
-
-    WorkManager
-      .getInstance(applicationContext)
-      .enqueueUniquePeriodicWork("auth_refresh", ExistingPeriodicWorkPolicy.UPDATE, authRefreshWorker)
 
     applyLanguage()
 

@@ -29,6 +29,12 @@ expect class PlatformUtils {
 
   fun setGradeAlerts(enabled: Boolean)
 
+  /** The jobs that only make sense with an account: sign-in renewal and mark alerts. */
+  fun startAccountWork(gradeAlerts: Boolean)
+
+  /** Stops them, and drops the booked reminders. */
+  fun stopAccountWork()
+
   fun copyTextToClipboard(text: String)
 
   fun shareText(text: String)

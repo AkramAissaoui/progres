@@ -135,6 +135,14 @@ private fun Marks(data: PlusData) {
         tr("Coefficient", "Coefficient", "المعامل") + " " + it.coefficent.mark().removeSuffix(".00"),
         it.grade,
       ) {
+        AppealAction(
+          true,
+          it.id,
+          if (arabic) it.subjectLabelArabic else it.subjectLabelLatin,
+          it.isAppealAuthorized,
+          it.appealStartDate,
+          it.appealLimitDate,
+        )
         if (it.grade == null) {
           NeededChip(module)
         } else if (module?.cc?.toMark() != null) {
@@ -151,7 +159,11 @@ private fun Marks(data: PlusData) {
     if (data.cc.isEmpty()) Panel { Text(tr("No continuous marks yet", "Aucune note de contrôle continu", "لا توجد نقاط مراقبة بعد")) }
     data.cc.forEach {
       val module = modules[it.subjectStringLatin.trim().lowercase()]
-      MarkCard(if (arabic) it.subjectStringArabic else it.subjectStringLatin, it.ap, it.grade) { NeededChip(module) }
+      val name = if (arabic) it.subjectStringArabic else it.subjectStringLatin
+      MarkCard(name, it.ap, it.grade) {
+        AppealAction(false, it.id, name, it.appealable, it.appealEligibilityDateStart, it.appealEligibilityDateEnd)
+        NeededChip(module)
+      }
     }
   }
 }

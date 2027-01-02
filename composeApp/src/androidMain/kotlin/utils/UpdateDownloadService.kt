@@ -33,6 +33,10 @@ import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+
+private const val MAX_REDIRECTS = 6
+private val REDIRECTS = setOf(301, 302, 303, 307, 308)
+private val DOWNLOAD_HOSTS = setOf("github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com")
 import kotlin.concurrent.thread
 
 /**
@@ -114,12 +118,29 @@ class UpdateDownloadService : Service() {
     }
   }
 
+  /** Follows redirects by hand, so that every address on the way is checked. */
+  private fun open(url: String): HttpURLConnection {
+    var address = URL(url)
+    repeat(MAX_REDIRECTS) {
+      if (!address.isTrusted()) throw IOException("Untrusted download address: ${address.host}")
+      val connection = address.openConnection() as HttpURLConnection
+      connection.connectTimeout = TIMEOUT_MS
+      connection.readTimeout = TIMEOUT_MS
+      connection.instanceFollowRedirects = false
+      // without compression the server tells the real size
+      connection.setRequestProperty("Accept-Encoding", "identity")
+      if (connection.responseCode !in REDIRECTS) return connection
+      val next = connection.getHeaderField("Location")
+      connection.disconnect()
+      address = URL(address, next ?: throw IOException("Redirect without an address"))
+    }
+    throw IOException("Too many redirects")
+  }
+
+  private fun URL.isTrusted() = protocol == "https" && userInfo == null && host.lowercase() in DOWNLOAD_HOSTS
+
   private fun copy(url: String, file: File, current: Task) {
-    val connection = URL(url).openConnection() as HttpURLConnection
-    connection.connectTimeout = TIMEOUT_MS
-    connection.readTimeout = TIMEOUT_MS
-    // without compression the server tells the real size
-    connection.setRequestProperty("Accept-Encoding", "identity")
+    val connection = open(url)
     try {
       if (connection.responseCode != HttpURLConnection.HTTP_OK) throw IOException("HTTP ${connection.responseCode}")
       current.total = connection.getHeaderField("Content-Length")?.toLongOrNull() ?: 0

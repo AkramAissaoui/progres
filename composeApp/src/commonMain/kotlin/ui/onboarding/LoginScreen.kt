@@ -105,6 +105,7 @@ import presentation.WheelNumberPicker
 import ui.home.HomeScreen
 import utils.CredentialManager
 import utils.FirebaseUtils
+import utils.PlatformUtils
 
 internal const val BAC_BEGINNING_YEAR = 1970
 
@@ -115,11 +116,13 @@ object LoginScreen : Screen {
     val navigator = LocalNavigator.currentOrThrow
     val authUseCase = koinInject<UserAuthUseCase>()
     val basePreferences = koinInject<BasePreferences>()
+    val platformUtils = koinInject<PlatformUtils>()
 
     LoginScreen(
       onLoginPress = { id, password ->
         authUseCase.login(id, password)
         basePreferences.isLoggedIn.set(true)
+        platformUtils.startAccountWork(basePreferences.gradeAlerts.get())
         navigator.replaceAll(HomeScreen)
       },
     )

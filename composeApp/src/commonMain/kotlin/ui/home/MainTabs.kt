@@ -19,6 +19,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import mehiz.abdallah.progres.domain.StudentCardUseCase
+import io.github.aakira.napier.Napier
+import mehiz.abdallah.progres.core.TAG
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.animation.core.Animatable
@@ -349,8 +351,13 @@ fun MainTabs(
                       CardTab(it)
                       if (it.studentCard.photo == null) {
                         val report = koinInject<StudentCardUseCase>().photoReport
+                        LaunchedEffect(report) { report?.let { Napier.d(tag = TAG) { "Student photo: $it" } } }
                         Text(
-                          tr("Photo not received", "Photo non reçue", "لم يتم استلام الصورة") + ": " + (report ?: "—"),
+                          tr(
+                            "Your photo is not available on the server yet.",
+                            "Votre photo n'est pas encore disponible sur le serveur.",
+                            "صورتك غير متوفرة على الخادم حالياً.",
+                          ),
                           style = MaterialTheme.typography.labelSmall,
                           color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

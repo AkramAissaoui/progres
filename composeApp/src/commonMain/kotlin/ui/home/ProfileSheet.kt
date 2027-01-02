@@ -155,6 +155,7 @@ fun ProfileSheet(data: HomeScreenUIData?, onDismiss: () -> Unit) {
         TextButton(
           onClick = {
             scope.launch(Dispatchers.IO) {
+              platformUtils.stopAccountWork()
               accountUseCase.logout()
               preferences.isLoggedIn.set(false)
               navigator.replaceAll(LoginScreen)

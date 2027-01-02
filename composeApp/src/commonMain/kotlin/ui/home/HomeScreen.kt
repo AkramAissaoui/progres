@@ -138,6 +138,7 @@ object HomeScreen : Screen {
           if (e.message?.contains("incorrecte") == true) {
             preferences.isLoggedIn.set(false)
             toasterState.show(Toast(platformUtils.getString(MR.strings.toast_manual_re_login_necessary)))
+            platformUtils.stopAccountWork()
             accountUseCase.logout()
             navigator.replaceAll(LoginScreen)
           }

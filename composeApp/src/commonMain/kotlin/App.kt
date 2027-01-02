@@ -84,7 +84,10 @@ fun App(onReady: () -> Unit, modifier: Modifier = Modifier) {
           cantReach = httpStatus !is Connectivity.Status.Connected && httpConnectivity.isMonitoring,
           modifier = Modifier.fillMaxWidth(),
         )
-        Navigator(screen = if (preferences.isLoggedIn.get()) HomeScreen else LoginScreen) {
+        // a restored backup keeps the settings but not the account, so both are checked
+        val userAuth = koinInject<UserAuthUseCase>()
+        val signedIn = remember { preferences.isLoggedIn.get() && userAuth.hasAccount() }
+        Navigator(screen = if (signedIn) HomeScreen else LoginScreen) {
           onReady()
           Box {
             ScreenTransition(

@@ -30,7 +30,7 @@ class AuthRefreshWorker(
           TAG,
           "Token refresh unneeded: ${tokenExpiration.date.toEpochDays() - now.date.toEpochDays()} days remaining"
         )
-        Result.retry()
+        Result.success()
       } else {
         val id = authUseCase.getUsername()
         val password = authUseCase.getPassword() ?: throw Exception("User credentials unavailable")

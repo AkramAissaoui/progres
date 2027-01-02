@@ -5,12 +5,14 @@ import mehiz.abdallah.progres.data.database.DatabaseModule
 import mehiz.abdallah.progres.domain.AcademicPeriodUseCase
 import mehiz.abdallah.progres.domain.AccommodationUseCase
 import mehiz.abdallah.progres.domain.AccountUseCase
+import mehiz.abdallah.progres.domain.AppealUseCase
 import mehiz.abdallah.progres.domain.BacInfoUseCase
 import mehiz.abdallah.progres.domain.CCGradeUseCase
 import mehiz.abdallah.progres.domain.DischargeUseCase
 import mehiz.abdallah.progres.domain.ExamGradeUseCase
 import mehiz.abdallah.progres.domain.ExamScheduleUseCase
 import mehiz.abdallah.progres.domain.GroupUseCase
+import mehiz.abdallah.progres.domain.PasswordCipher
 import mehiz.abdallah.progres.domain.StudentCardUseCase
 import mehiz.abdallah.progres.domain.SubjectScheduleUseCase
 import mehiz.abdallah.progres.domain.SubjectUseCase
@@ -26,6 +28,7 @@ val DomainModule = module {
   )
 
   singleOf(::AccountUseCase)
+  singleOf(::AppealUseCase)
   singleOf(::ExamScheduleUseCase)
   singleOf(::AcademicPeriodUseCase)
   singleOf(::BacInfoUseCase)
@@ -36,6 +39,7 @@ val DomainModule = module {
   singleOf(::SubjectScheduleUseCase)
   singleOf(::SubjectUseCase)
   singleOf(::TranscriptUseCase)
+  single { PasswordCipher() }
   singleOf(::UserAuthUseCase)
   singleOf(::DischargeUseCase)
   singleOf(::AccommodationUseCase)

@@ -18,6 +18,10 @@ import android.widget.Toast
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
+import androidx.work.BackoffPolicy
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
 import dev.icerock.moko.resources.PluralsResource
 import dev.icerock.moko.resources.StringResource
 import dev.icerock.moko.resources.format
@@ -25,6 +29,10 @@ import mehiz.abdallah.progres.BuildConfig
 import mehiz.abdallah.progres.i18n.MR
 import utils.workers.ReminderWorker
 import java.io.File
+import java.time.Duration
+import java.util.concurrent.TimeUnit
+
+private const val AUTH_REFRESH_WORK = "auth_refresh"
 
 actual class PlatformUtils(private var context: Context) {
 
@@ -101,6 +109,26 @@ actual class PlatformUtils(private var context: Context) {
 
   actual fun setGradeAlerts(enabled: Boolean) {
     if (enabled) UpdatesWorkers.scheduleGradeAlerts(context) else UpdatesWorkers.cancelGradeAlerts(context)
+  }
+
+  actual fun startAccountWork(gradeAlerts: Boolean) {
+    setGradeAlerts(gradeAlerts)
+    val renewal = PeriodicWorkRequestBuilder<AuthRefreshWorker>(1, TimeUnit.DAYS)
+      .apply {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+          setBackoffCriteria(BackoffPolicy.LINEAR, Duration.ofDays(7))
+          setInitialDelay(Duration.ofDays(7))
+        }
+      }
+      .build()
+    WorkManager.getInstance(context.applicationContext)
+      .enqueueUniquePeriodicWork(AUTH_REFRESH_WORK, ExistingPeriodicWorkPolicy.UPDATE, renewal)
+  }
+
+  actual fun stopAccountWork() {
+    setGradeAlerts(false)
+    WorkManager.getInstance(context.applicationContext).cancelUniqueWork(AUTH_REFRESH_WORK)
+    ReminderWorker.replace(context.applicationContext, emptyList())
   }
 
   actual fun getString(res: StringResource, vararg args: Any): String {

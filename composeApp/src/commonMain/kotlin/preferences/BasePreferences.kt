@@ -21,6 +21,7 @@ class BasePreferences(
   val gradeAlerts = preferences.getBoolean("grade_alerts", true)
   val language = preferences.getEnum("lang", Language.System)
   val scheduleEdits = preferences.getString("schedule_edits")
+  val appealsSent = preferences.getString("appeals_sent")
   val classReminders = preferences.getBoolean("class_reminders")
   val examReminders = preferences.getBoolean("exam_reminders")
 
