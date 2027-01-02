@@ -20,6 +20,9 @@ class BasePreferences(
   val notificationsSeen = preferences.getString("notifications_seen")
   val gradeAlerts = preferences.getBoolean("grade_alerts", true)
   val language = preferences.getEnum("lang", Language.System)
+  val scheduleEdits = preferences.getString("schedule_edits")
+  val classReminders = preferences.getBoolean("class_reminders")
+  val examReminders = preferences.getBoolean("exam_reminders")
 
   fun absences(key: String) = preferences.getInt("absences_$key", 0)
 }

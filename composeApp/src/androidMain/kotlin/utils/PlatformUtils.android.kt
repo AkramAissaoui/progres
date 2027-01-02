@@ -23,6 +23,7 @@ import dev.icerock.moko.resources.StringResource
 import dev.icerock.moko.resources.format
 import mehiz.abdallah.progres.BuildConfig
 import mehiz.abdallah.progres.i18n.MR
+import utils.workers.ReminderWorker
 import java.io.File
 
 actual class PlatformUtils(private var context: Context) {
@@ -117,6 +118,24 @@ actual class PlatformUtils(private var context: Context) {
   actual fun copyTextToClipboard(text: String) {
     val clipboardManager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     clipboardManager.setPrimaryClip(ClipData.newPlainText(null, text))
+  }
+
+  actual fun shareText(text: String) {
+    val intent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+    context.startActivity(Intent.createChooser(intent, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+  }
+
+  actual fun shareTimetableImage(title: String, sections: List<ImageSection>, rightToLeft: Boolean) {
+    val bytes = TimetableImage.draw(title, sections, rightToLeft)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+      downloadByteArray(bytes, "timetable.png", "image/png")
+      toast("Downloads: timetable.png")
+    }
+    shareByteArray(bytes, "timetable.png", "image/png")
+  }
+
+  actual fun setReminders(reminders: List<Reminder>) {
+    ReminderWorker.replace(context.applicationContext, reminders)
   }
 
   actual fun toast(text: String, length: ToastLength) {

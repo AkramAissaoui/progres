@@ -31,6 +31,14 @@ expect class PlatformUtils {
 
   fun copyTextToClipboard(text: String)
 
+  fun shareText(text: String)
+
+  /** Draws the timetable as a phone-sized picture, saves it to Downloads and offers to share it. */
+  fun shareTimetableImage(title: String, sections: List<ImageSection>, rightToLeft: Boolean)
+
+  /** Replaces every timetable reminder booked earlier. */
+  fun setReminders(reminders: List<Reminder>)
+
   fun getString(res: StringResource, vararg args: Any): String
 
   fun getPlural(res: PluralsResource, amount: Int, vararg args: Any): String
@@ -41,6 +49,11 @@ expect class PlatformUtils {
 
   fun toast(text: String, length: ToastLength = ToastLength.Short)
 }
+
+data class Reminder(val atMillis: Long, val title: String, val text: String)
+
+/** A heading and its rows of (main line, small line). */
+data class ImageSection(val title: String, val rows: List<Pair<String, String>>)
 
 enum class ToastLength {
   Short, Long

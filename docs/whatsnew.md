@@ -1,14 +1,17 @@
 ## en
-- The student card now flips like a real card, with a visible 180° turn
-- Tap it, or swipe left or right: one swipe is one flip
-- Same behaviour in the Cards tab and in full screen
+- Timetable: tap any class or exam to correct it, hide it or restore the official version
+- Add your own classes and exams
+- Share your timetable with classmates, import theirs, or save it as an image
+- Optional reminders before classes and exams
 
 ## fr
-- La carte étudiant se retourne comme une vraie carte, avec une rotation visible à 180°
-- Touchez-la ou balayez à gauche ou à droite : un balayage, un retournement
-- Même comportement dans l'onglet Cartes et en plein écran
+- Emploi du temps : touchez un cours ou un examen pour le corriger, le masquer ou rétablir l'officiel
+- Ajoutez vos propres cours et examens
+- Partagez votre emploi du temps, importez celui d'un camarade ou enregistrez-le en image
+- Rappels facultatifs avant les cours et les examens
 
 ## ar
-- بطاقة الطالب تنقلب الآن مثل بطاقة حقيقية مع دوران مرئي بـ 180°
-- المسها أو اسحب يمينا أو يسارا: كل سحبة تقلبها مرة واحدة
-- نفس السلوك في قسم البطاقات وفي ملء الشاشة
+- التوقيت: المس أي حصة أو امتحان لتصحيحه أو إخفائه أو استرجاع النسخة الرسمية
+- أضف حصصك وامتحاناتك
+- شارك جدولك مع زملائك أو استورد جدولهم أو احفظه كصورة
+- تذكير اختياري قبل الحصص والامتحانات

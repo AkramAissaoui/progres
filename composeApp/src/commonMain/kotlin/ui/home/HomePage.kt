@@ -73,9 +73,9 @@ fun HomePage(
   val card = data.studentCard
   val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
   val time = LocalTime(now.hour, now.minute)
-  val today = plus.classes.filter { it.day == now.dayOfWeek }.sortedBy { it.hourlyRangeStart }
+  val today = plus.classes.filter { it.day == now.dayOfWeek }.sortedBy { it.start }
   // A class counts as done once its end time has passed.
-  val done = today.count { item -> item.hourlyRangeEnd?.let { it <= time } == true }
+  val done = today.count { item -> item.end?.let { it <= time } == true }
 
   Row(verticalAlignment = Alignment.CenterVertically) {
     Column(Modifier.weight(1f)) {
@@ -169,12 +169,9 @@ fun HomePage(
     )
   }
 
-  // Dates that are all identical are placeholders, not a real schedule.
-  val placeholder = plus.examDates.size > 2 &&
-    plus.examDates.distinctBy { it.examDate to it.examStartHour }.size == 1
-  val upcoming = if (placeholder) emptyList() else plus.examDates.filter { it.examDate >= now.date }
-  upcoming.minByOrNull { it.examDate }?.let { exam ->
-    val days = now.date.daysUntil(exam.examDate)
+  val upcoming = plus.examDates.filter { exam -> exam.date?.let { it >= now.date } == true }
+  upcoming.minByOrNull { it.date!! }?.let { exam ->
+    val days = now.date.daysUntil(exam.date!!)
     Panel(onClick = { onStudies(TIMETABLE_SECTION) }) {
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         IconBox(Icons.Rounded.Event, if (days <= 1) MaterialTheme.colorScheme.error else Amber)
@@ -184,8 +181,8 @@ fun HomePage(
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
-          Text(if (arabic) exam.subjectStringArabic else exam.subjectStringLatin, fontWeight = FontWeight.Bold)
-          Text("${exam.examDate} • ${exam.examStartHour.formatHHmm()}", style = MaterialTheme.typography.labelMedium)
+          Text(if (arabic) exam.arabic else exam.latin, fontWeight = FontWeight.Bold)
+          Text(listOfNotNull(exam.date.toString(), exam.start?.formatHHmm()).joinToString(" • "), style = MaterialTheme.typography.labelMedium)
         }
         Pill(if (days == 0) tr("Today", "Auj.", "اليوم") else "$days " + tr("d", "j", "يوم"))
       }
@@ -202,10 +199,10 @@ fun HomePage(
     onStudies(TIMETABLE_SECTION)
   }
   // The next class that has not started yet, today or on a following day.
-  val laterToday = today.firstOrNull { item -> item.hourlyRangeStart?.let { it > time } == true }
+  val laterToday = today.firstOrNull { item -> item.start?.let { it > time } == true }
   val next = laterToday ?: (1..7).firstNotNullOfOrNull { offset ->
     val day = DayOfWeek.entries[(now.dayOfWeek.ordinal + offset) % 7]
-    plus.classes.filter { it.day == day }.minByOrNull { it.hourlyRangeStart ?: LocalTime(23, 59) }
+    plus.classes.filter { it.day == day }.minByOrNull { it.start ?: LocalTime(23, 59) }
   }
   Panel {
     Row(
@@ -214,27 +211,27 @@ fun HomePage(
       horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
       IconBox(Icons.Rounded.School, Mint)
-      val wait = laterToday?.hourlyRangeStart?.let { (it.toSecondOfDay() - time.toSecondOfDay()) / 60 }
+      val wait = laterToday?.start?.let { (it.toSecondOfDay() - time.toSecondOfDay()) / 60 }
       Column(Modifier.weight(1f)) {
         Text(
-          next?.let { if (arabic) it.subjectStringArabic else it.subjectStringLatin }
+          next?.let { if (arabic) it.arabic else it.latin }
             ?: tr("No class found", "Aucun cours trouvé", "لا توجد حصص"),
           fontWeight = FontWeight.Bold,
         )
         if (next != null) {
           val whenText = when {
-            wait == null -> next.day?.let { dayName(it) }
+            wait == null -> dayName(next.day)
             wait < 60 -> tr("In $wait min", "Dans $wait min", "بعد $wait د")
             else -> tr("In", "Dans", "بعد") + " ${wait / 60} h ${wait % 60}"
           }
           Text(
-            listOfNotNull(whenText, next.ap, next.locationDesignation).joinToString(" • "),
+            listOfNotNull(whenText, next.type.ifBlank { null }, next.room).joinToString(" • "),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
         }
       }
-      next?.hourlyRangeStart?.let { start ->
+      next?.start?.let { start ->
         // The ring closes as the class gets nearer, over the last three hours.
         val near = wait?.let { 1f - (it.coerceAtMost(180) / 180f) } ?: 0f
         Box(contentAlignment = Alignment.Center) {

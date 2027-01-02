@@ -14,9 +14,7 @@ import mehiz.abdallah.progres.domain.SubjectUseCase
 import mehiz.abdallah.progres.domain.TranscriptUseCase
 import mehiz.abdallah.progres.domain.models.CCGradeModel
 import mehiz.abdallah.progres.domain.models.ExamGradeModel
-import mehiz.abdallah.progres.domain.models.ExamScheduleModel
 import mehiz.abdallah.progres.domain.models.SubjectModel
-import mehiz.abdallah.progres.domain.models.SubjectScheduleModel
 import mehiz.abdallah.progres.i18n.MR
 import kotlin.math.roundToInt
 
@@ -48,14 +46,17 @@ data class PlusData(
   val exams: List<ExamGradeModel> = emptyList(),
   val cc: List<CCGradeModel> = emptyList(),
   val subjects: List<SubjectModel> = emptyList(),
-  val classes: List<SubjectScheduleModel> = emptyList(),
-  val examDates: List<ExamScheduleModel> = emptyList(),
+  val classes: List<ClassItem> = emptyList(),
+  val examDates: List<ExamItem> = emptyList(),
   val failed: Boolean = false,
   /** Average of the most recent published transcript. */
   val officialAverage: Double? = null,
 ) {
   val publishedMarks = exams.count { it.grade != null } + cc.count { it.grade != null }
   val expectedMarks = exams.size + cc.size
+
+  fun withEdits(edits: ScheduleEdits) =
+    copy(classes = edits.applyToClasses(classes), examDates = edits.applyToExams(examDates))
 }
 
 class PlusSources(
@@ -109,8 +110,8 @@ class PlusSources(
         subjects = allSubjects.filter { it.period.id == current?.id },
         classes = semesterClasses.ifEmpty {
           allClasses.filter { it.period?.academicYearId == current?.academicYearId }
-        },
-        examDates = allDates.filter { it.period.id == current?.id }.sortedBy { it.examDate },
+        }.toClassItems(),
+        examDates = allDates.filter { it.period.id == current?.id }.sortedBy { it.examDate }.toExamItems(),
         officialAverage = allTranscripts.filter { it.average != null }.maxByOrNull { it.period.id }?.average,
         failed = failed,
       )

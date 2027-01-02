@@ -150,6 +150,11 @@ fun MainTabs(
     loadingPlus = false
   }
   val refreshing = isRefreshing || loadingPlus
+  // The timetable as the student corrected it.
+  val settings = koinInject<BasePreferences>()
+  val storedEdits by settings.scheduleEdits.collectAsState()
+  val shown = remember(plus, storedEdits) { plus?.withEdits(ScheduleEdits.decode(storedEdits)) }
+  ScheduleReminders(shown)
   // Only a swipe shows the pull circle; the button just spins its own arrow.
   var pulled by remember { mutableStateOf(false) }
   var requested by remember { mutableStateOf(false) }
@@ -302,7 +307,7 @@ fun MainTabs(
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
-        val loaded = plus
+        val loaded = shown
         if (loaded == null) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (loaded?.failed == true) {
           Text(
@@ -318,7 +323,7 @@ fun MainTabs(
           Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             when (page) {
               MEALS -> MealsPage()
-              STUDIES -> StudiesPage(loaded ?: PlusData(), section, { section = it }, { simulator = true })
+              STUDIES -> StudiesPage(loaded ?: PlusData(), section, { section = it }, { simulator = true }, { refresh(false) })
               else -> base.DisplayResult(
                 onLoading = { LinearProgressIndicator(Modifier.fillMaxWidth()) },
                 onSuccess = {
@@ -395,6 +400,35 @@ fun MainTabs(
     )
   }
   if (profile) ProfileSheet(base.getSuccessDataOrNull(), onDismiss = { profile = false })
+}
+
+/** Keeps the booked reminders in step with the timetable. */
+@Composable
+private fun ScheduleReminders(data: PlusData?) {
+  val preferences = koinInject<BasePreferences>()
+  val platformUtils = koinInject<PlatformUtils>()
+  val withClasses by preferences.classReminders.collectAsState()
+  val withExams by preferences.examReminders.collectAsState()
+  val arabic = isArabic()
+  val classTitle = tr("Class in 15 minutes", "Cours dans 15 minutes", "حصة بعد 15 دقيقة")
+  val examTomorrow = tr("Exam tomorrow", "Examen demain", "امتحان غداً")
+  val examToday = tr("Exam today", "Examen aujourd'hui", "امتحان اليوم")
+  LaunchedEffect(data, withClasses, withExams, arabic) {
+    // A failed load must not cancel what is already booked.
+    if (data == null || data.failed && data.classes.isEmpty() && data.examDates.isEmpty()) return@LaunchedEffect
+    platformUtils.setReminders(
+      reminders(
+        data.classes,
+        data.examDates,
+        arabic,
+        withClasses,
+        withExams,
+        classTitle,
+        examTomorrow,
+        examToday,
+      ),
+    )
+  }
 }
 
 private enum class RefreshNotice { DONE, TOO_SOON }

@@ -4,6 +4,7 @@ import org.koin.androidx.workmanager.dsl.workerOf
 import org.koin.dsl.module
 import utils.AuthRefreshWorker
 import utils.workers.AppUpdateCheckWorker
+import utils.workers.ReminderWorker
 import utils.workers.CCGradesUpdateWorker
 import utils.workers.ExamGradesUpdateWorker
 import utils.workers.TranscriptsUpdateWorker
@@ -14,4 +15,5 @@ val WorkersModule = module {
   workerOf(::ExamGradesUpdateWorker)
   workerOf(::TranscriptsUpdateWorker)
   workerOf(::AppUpdateCheckWorker)
+  workerOf(::ReminderWorker)
 }
