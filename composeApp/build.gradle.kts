@@ -49,6 +49,8 @@ kotlin {
       implementation(project(":domain"))
       implementation(project(":core"))
       implementation(project(":core:update-check"))
+      // reads the debts answer, whose shape is not documented
+      implementation(libs.ktor.serialization.kotlinx.json)
 
       implementation(compose.ui)
       implementation(compose.runtime)
