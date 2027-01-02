@@ -300,21 +300,24 @@ fun StatusPage() {
   }
 }
 
-/** One line for each debt the server reports, built from whatever readable fields it sends. */
-private fun debtLines(body: String, arabic: Boolean): List<String> {
+/** A module still owed. The field names come from how another client reads this answer. */
+private class Debt(val name: String, val detail: String, val mark: Double?)
+
+private fun JsonObject.text(key: String): String? = (get(key) as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+
+private fun parseDebts(body: String, arabic: Boolean, fallbackName: String): List<Debt> {
   if (body.isBlank()) return emptyList()
-  val root = Json.parseToJsonElement(body)
-  val items = if (root is JsonArray) root.toList() else listOf(root)
-  return items.mapNotNull { item ->
-    if (item !is JsonObject) return@mapNotNull (item as? JsonPrimitive)?.contentOrNull
-    val values = item.entries.mapNotNull { (key, value) ->
-      val text = (value as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
-      val name = key.lowercase()
-      val otherLanguage = if (arabic) name.endsWith("fr") else name.endsWith("ar") || name.endsWith("arabe")
-      val useful = listOf("libelle", "annee", "moyenne", "note", "credit", "niveau", "periode").any { it in name }
-      if (useful && !otherLanguage && !name.startsWith("id")) text else null
+  val items = Json.parseToJsonElement(body) as? JsonArray ?: throw Exception("unexpected answer")
+  return items.filterIsInstance<JsonObject>().map { item ->
+    fun inLanguage(key: String): String? {
+      val first = item.text(key + if (arabic) "Ar" else "Fr")
+      return first ?: item.text(key + if (arabic) "Fr" else "Ar")
     }
-    values.distinct().joinToString(" • ").takeIf { it.isNotBlank() }
+    Debt(
+      name = inLanguage("mcLibelle") ?: item.text("libelle") ?: fallbackName,
+      detail = listOfNotNull(item.text("anneeAcademiqueCode"), inLanguage("periodeLibelle")).joinToString(" • "),
+      mark = (item.text("moyenne") ?: item.text("note"))?.toDoubleOrNull(),
+    )
   }
 }
 
@@ -324,6 +327,7 @@ private fun Debts() {
   var result by remember { mutableStateOf<Result<String>?>(null) }
   LaunchedEffect(Unit) { result = withContext(Dispatchers.IO) { runCatching { useCase.getDebts() } } }
   val arabic = isArabic()
+  val module = tr("Module", "Module", "مقياس")
   Panel {
     Text(tr("Academic debts", "Dettes", "الديون"), fontWeight = FontWeight.Bold)
     val loaded = result
@@ -331,15 +335,29 @@ private fun Debts() {
       LinearProgressIndicator(Modifier.fillMaxWidth())
       return@Panel
     }
-    val lines = loaded.mapCatching { debtLines(it, arabic) }
-    val list = lines.getOrNull()
+    val debts = loaded.mapCatching { parseDebts(it, arabic, module) }
+    val list = debts.getOrNull()
     when {
       list == null -> Text(
         tr("Could not be loaded", "Chargement impossible", "تعذر التحميل") +
-          " (${lines.exceptionOrNull()?.message?.take(60)})",
+          " (${debts.exceptionOrNull()?.message?.take(60)})",
       )
       list.isEmpty() -> Text(tr("No academic debts", "Aucune dette", "لا توجد ديون"))
-      else -> list.forEach { Text("• $it") }
+      else -> list.forEach {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+          Column(Modifier.weight(1f)) {
+            Text(it.name)
+            if (it.detail.isNotEmpty()) {
+              Text(
+                it.detail,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+          }
+          MarkBadge(it.mark)
+        }
+      }
     }
   }
 }
