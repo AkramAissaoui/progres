@@ -1,5 +1,6 @@
 package ui.home
 
+import presentation.BlurBehind
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.draw.clip
@@ -46,6 +47,7 @@ fun SimulatorSheet(
   onDismiss: () -> Unit,
 ) {
   val arabic = isArabic()
+  BlurBehind()
   ModalBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.statusBarsPadding(), sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
     Column(
       Modifier.verticalScroll(rememberScrollState()).imePadding().padding(16.dp),

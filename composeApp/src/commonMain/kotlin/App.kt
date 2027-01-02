@@ -34,6 +34,7 @@ import org.koin.core.context.loadKoinModules
 import org.koin.dsl.module
 import preferences.BasePreferences
 import presentation.AppStateBanners
+import presentation.blurredBehindOverlays
 import presentation.theme.AppTheme
 import ui.home.HomeScreen
 import ui.onboarding.LoginScreen
@@ -69,7 +70,7 @@ fun App(onReady: () -> Unit, modifier: Modifier = Modifier) {
   }
   AppTheme {
     RevealCanvas(revealCanvasState) {
-      Column(modifier) {
+      Column(modifier.blurredBehindOverlays()) {
         AppStateBanners(
           noInternet = !state.isConnected && state.isMonitoring,
           cantReach = httpStatus !is Connectivity.Status.Connected && httpConnectivity.isMonitoring,

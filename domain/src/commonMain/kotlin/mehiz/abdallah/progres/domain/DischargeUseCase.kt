@@ -13,6 +13,9 @@ class DischargeUseCase(
   private val userAuthUseCase: UserAuthUseCase,
 ) {
   @OptIn(ExperimentalUuidApi::class)
+  suspend fun getDebts(): String = api.getDebts(userAuthUseCase.getUuid(), userAuthUseCase.getToken())
+
+  @OptIn(ExperimentalUuidApi::class)
   suspend fun getDischargeState(refresh: Boolean): DischargeModel? {
     dischargeDao.get()?.let {
       if (!refresh) return it.toModel()

@@ -16,6 +16,8 @@ class BasePreferences(
   val materialYou = preferences.getBoolean("material_you")
   val accent = preferences.getEnum("accent", Accent.Emerald)
   val notifiedUpdate = preferences.getString("notified_update")
+  val notificationLog = preferences.getString("notification_log")
+  val notificationsSeen = preferences.getString("notifications_seen")
   val gradeAlerts = preferences.getBoolean("grade_alerts", true)
   val language = preferences.getEnum("lang", Language.System)
 

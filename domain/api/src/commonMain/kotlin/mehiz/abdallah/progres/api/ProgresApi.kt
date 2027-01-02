@@ -204,6 +204,13 @@ class ProgresApi(
     return if (!request.status.isSuccess() || body.isBlank()) emptyList() else json.decodeFromString(body)
   }
 
+  /** The debts answer is passed on as it is: its shape is not documented. */
+  suspend fun getDebts(uuid: Uuid, token: String): String {
+    val request = client.request(GET(Endpoints.GetDebts(uuid), bearerToken(token)))
+    if (!request.status.isSuccess()) throw Exception("HTTP ${request.status.value}")
+    return request.bodyAsText()
+  }
+
   suspend fun getDischargeState(uuid: Uuid): DischargeDto? {
     val body = client.request(GET(Endpoints.GetDischarges(uuid))).body<List<DischargeDto>>()
     return if (body.isEmpty()) null else body[0]

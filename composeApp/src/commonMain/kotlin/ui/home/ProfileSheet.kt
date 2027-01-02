@@ -69,6 +69,7 @@ import org.koin.compose.koinInject
 import preferences.BasePreferences
 import preferences.Language
 import preferences.preference.collectAsState
+import presentation.BlurBehind
 import presentation.installLatestUpdate
 import presentation.theme.Accent
 import presentation.theme.DarkMode
@@ -85,6 +86,7 @@ fun ProfileSheet(data: HomeScreenUIData?, onDismiss: () -> Unit) {
   val preferences = koinInject<BasePreferences>()
   val platformUtils = koinInject<PlatformUtils>()
   var confirmLogout by remember { mutableStateOf(false) }
+  BlurBehind()
   ModalBottomSheet(
     onDismissRequest = onDismiss,
     sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -134,6 +136,7 @@ fun ProfileSheet(data: HomeScreenUIData?, onDismiss: () -> Unit) {
   if (confirmLogout) {
     val accountUseCase = koinInject<AccountUseCase>()
     val scope = rememberCoroutineScope()
+    BlurBehind()
     AlertDialog(
       onDismissRequest = { confirmLogout = false },
       title = { Text(tr("Log out?", "Se déconnecter ?", "تسجيل الخروج؟")) },

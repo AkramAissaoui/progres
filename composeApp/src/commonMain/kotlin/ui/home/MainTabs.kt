@@ -1,5 +1,6 @@
 package ui.home
 
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
@@ -93,6 +94,7 @@ import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.koinInject
 import preferences.BasePreferences
 import preferences.preference.collectAsState
+import presentation.BlurBehind
 import presentation.CardType
 import presentation.StudentCard
 import presentation.StudentCardDialog
@@ -104,6 +106,7 @@ private const val STUDIES = 2
 private const val MEALS = 3
 
 private const val NOTES_SECTION = 0
+private const val TRANSCRIPT_SECTION = 1
 private const val TIMETABLE_SECTION = 2
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -120,6 +123,7 @@ fun MainTabs(
 
   val sources = PlusSources(
     koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
+    NotificationLog(koinInject()),
   )
   val cardUseCase = koinInject<StudentCardUseCase>()
   var refreshCount by remember { mutableStateOf(0) }
@@ -178,6 +182,10 @@ fun MainTabs(
   var notifications by remember { mutableStateOf(false) }
   var profile by remember { mutableStateOf(false) }
   val card = base.getSuccessDataOrNull()?.studentCard
+  val preferences = koinInject<BasePreferences>()
+  val log by preferences.notificationLog.collectAsState()
+  val seen by preferences.notificationsSeen.collectAsState()
+  val unread = remember(log, seen) { NotificationLog.parse(log).any { it.time > (seen.toLongOrNull() ?: 0) } }
 
   Scaffold(
     containerColor = MaterialTheme.colorScheme.background,
@@ -200,7 +208,15 @@ fun MainTabs(
         )
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { notice?.let { NoticePill(it) } }
         SquareButton(onClick = { refresh(false) }) { RefreshIcon(refreshing) }
-        SquareButton(onClick = { notifications = true }) { Icon(Icons.Rounded.Notifications, null) }
+        Box {
+          SquareButton(onClick = { notifications = true }) { Icon(Icons.Rounded.Notifications, null) }
+          if (unread) {
+            Box(
+              Modifier.align(Alignment.TopEnd).padding(7.dp).size(10.dp).clip(CircleShape)
+                .background(MaterialTheme.colorScheme.error),
+            )
+          }
+        }
         SquareButton(onClick = { profile = true }) {
           val name = if (isArabic()) card?.individualFirstNameArabic else card?.individualFirstNameLatin
           Text(name?.take(1).orEmpty(), fontWeight = FontWeight.Bold)
@@ -320,12 +336,17 @@ fun MainTabs(
     { simulator = false },
   )
   if (notifications) {
-    ModalBottomSheet(onDismissRequest = { notifications = false }) {
-      Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(tr("Notifications", "Notifications", "الإشعارات"), style = MaterialTheme.typography.titleLarge)
-        Text(tr("No new notifications", "Aucune nouvelle notification", "لا توجد إشعارات جديدة"))
-      }
-    }
+    NotificationsSheet(
+      onDismiss = { notifications = false },
+      onOpenMarks = {
+        section = NOTES_SECTION
+        tab = STUDIES
+      },
+      onOpenTranscript = {
+        section = TRANSCRIPT_SECTION
+        tab = STUDIES
+      },
+    )
   }
   if (profile) ProfileSheet(base.getSuccessDataOrNull(), onDismiss = { profile = false })
 }
@@ -443,6 +464,7 @@ private fun ColumnScope.CardTab(data: HomeScreenUIData) {
     Text(tr("Full screen", "Plein écran", "ملء الشاشة"))
   }
   if (fullScreen) {
+    BlurBehind()
     StudentCardDialog(
       card = card,
       accommodationState = data.accommodationStateModel,

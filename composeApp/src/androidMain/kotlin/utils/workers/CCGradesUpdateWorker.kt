@@ -15,12 +15,15 @@ import mehiz.abdallah.progres.core.TAG
 import mehiz.abdallah.progres.domain.CCGradeUseCase
 import mehiz.abdallah.progres.domain.models.CCGradeModel
 import mehiz.abdallah.progres.i18n.MR
+import preferences.BasePreferences
+import ui.home.NotificationLog
 import utils.FirebaseUtils
 
 class CCGradesUpdateWorker(
   appContext: Context,
   workerParams: WorkerParameters,
   private val ccGradeUseCase: CCGradeUseCase,
+  private val preferences: BasePreferences,
 ) : CoroutineWorker(appContext, workerParams) {
 
   companion object {
@@ -35,6 +38,9 @@ class CCGradesUpdateWorker(
     return try {
       val storedGrades = ccGradeUseCase.getAllCCGrades(false)
       val newGrades = ccGradeUseCase.getAllCCGrades(true)
+      // the stored marks first, so they are not announced as new
+      NotificationLog(preferences).cc(storedGrades)
+      NotificationLog(preferences).cc(newGrades)
       val changedGrades = compareCCGrades(storedGrades, newGrades)
 
       if (changedGrades.isNotEmpty()) {

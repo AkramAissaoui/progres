@@ -59,6 +59,7 @@ class PlusSources(
   private val classes: SubjectScheduleUseCase,
   private val examDates: ExamScheduleUseCase,
   private val transcripts: TranscriptUseCase,
+  private val log: NotificationLog,
 ) {
   /** Loads the current semester. A source that fails leaves its list empty. */
   suspend fun load(refresh: Boolean): PlusData {
@@ -83,12 +84,16 @@ class PlusSources(
         runCatching { transcripts.getAllTranscripts(refresh, false) }.getOrDefault(emptyList())
       }
       val allExams = examsLoad.await()
+      val allTranscripts = transcriptsLoad.await()
       // The newest semester that has exam entries.
       val current = allExams.maxByOrNull { it.period.id }?.period
       val allCC = ccLoad.await()
       val allSubjects = subjectsLoad.await()
       val allClasses = classesLoad.await()
       val allDates = datesLoad.await()
+      log.exams(allExams)
+      log.cc(allCC)
+      log.transcripts(allTranscripts)
 
       val semesterClasses = allClasses.filter { it.period?.id == current?.id }
       PlusData(
@@ -99,7 +104,7 @@ class PlusSources(
           allClasses.filter { it.period?.academicYearId == current?.academicYearId }
         },
         examDates = allDates.filter { it.period.id == current?.id }.sortedBy { it.examDate },
-        officialAverage = transcriptsLoad.await().filter { it.average != null }.maxByOrNull { it.period.id }?.average,
+        officialAverage = allTranscripts.filter { it.average != null }.maxByOrNull { it.period.id }?.average,
         failed = failed,
       )
     }

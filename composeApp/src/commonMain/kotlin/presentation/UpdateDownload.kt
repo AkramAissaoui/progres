@@ -76,6 +76,7 @@ fun UpdateSheetHost() {
   val state by UpdateDownload.state.collectAsState()
   val platformUtils = koinInject<PlatformUtils>()
   val close = { UpdateDownload.sheetOpen.value = false }
+  BlurBehind()
   ModalBottomSheet(
     onDismissRequest = close,
     sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),

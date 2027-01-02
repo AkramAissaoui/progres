@@ -15,12 +15,15 @@ import mehiz.abdallah.progres.core.TAG
 import mehiz.abdallah.progres.domain.ExamGradeUseCase
 import mehiz.abdallah.progres.domain.models.ExamGradeModel
 import mehiz.abdallah.progres.i18n.MR
+import preferences.BasePreferences
+import ui.home.NotificationLog
 import utils.FirebaseUtils
 
 class ExamGradesUpdateWorker(
   appContext: Context,
   workerParams: WorkerParameters,
   private val examGradesUseCase: ExamGradeUseCase,
+  private val preferences: BasePreferences,
 ) : CoroutineWorker(appContext, workerParams) {
 
   companion object {
@@ -34,6 +37,9 @@ class ExamGradesUpdateWorker(
     return try {
       val storedGrades = examGradesUseCase.getExamGrades(false, propagateRefresh = false)
       val newGrades = examGradesUseCase.getExamGrades(true, propagateRefresh = false)
+      // the stored marks first, so they are not announced as new
+      NotificationLog(preferences).exams(storedGrades)
+      NotificationLog(preferences).exams(newGrades)
       val changedGrades = compareExamGrades(storedGrades, newGrades)
 
       if (changedGrades.isNotEmpty()) {

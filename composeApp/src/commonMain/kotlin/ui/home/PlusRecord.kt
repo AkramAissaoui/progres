@@ -28,6 +28,11 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import mehiz.abdallah.progres.domain.AccommodationUseCase
 import mehiz.abdallah.progres.domain.DischargeUseCase
 import mehiz.abdallah.progres.domain.GroupUseCase
@@ -112,7 +117,7 @@ fun TranscriptPage(data: PlusData, onSimulator: () -> Unit) {
             style = MaterialTheme.typography.labelMedium,
           )
         }
-        Pill(averages.average().mark())
+        MarkBadge(averages.average())
       }
     }
   }
@@ -135,7 +140,7 @@ fun TranscriptPage(data: PlusData, onSimulator: () -> Unit) {
             Text(tr("Credits", "Crédits", "الرصيد") + ": ${credit.toInt()}", style = MaterialTheme.typography.labelMedium)
           }
         }
-        Pill(it.average?.mark() ?: "—")
+        MarkBadge(it.average)
       }
     }
   }
@@ -155,17 +160,36 @@ private fun SemesterCard(transcript: TranscriptModel) {
           Text(tr("Credits", "Crédits", "الرصيد") + ": ${it.toInt()}", style = MaterialTheme.typography.labelMedium)
         }
       }
-      Pill(transcript.average?.mark() ?: "—")
+      MarkBadge(transcript.average)
     }
     if (open) {
-      transcript.ues.flatMap { it.subjects }.forEach {
-        Row(Modifier.padding(top = 4.dp)) {
-          Text(if (arabic) it.subjectStringArabic else it.subjectStringLatin, modifier = Modifier.weight(1f))
+      transcript.ues.forEach { unit ->
+        Row(Modifier.padding(top = 10.dp)) {
           Text(
-            it.average?.mark() ?: "—",
+            if (arabic) unit.ueStringArabic else unit.ueStringLatin,
+            style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
-            color = if ((it.average ?: 10.0) < 10) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.weight(1f),
           )
+          Text(
+            unit.average.mark() + "  |  " + unit.creditAcquired.toInt() + "/" + unit.credit.toInt(),
+            style = MaterialTheme.typography.labelMedium,
+          )
+        }
+        unit.subjects.forEach {
+          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f)) {
+              Text(if (arabic) it.subjectStringArabic else it.subjectStringLatin)
+              Text(
+                tr("Coefficient", "Coefficient", "المعامل") + " " + it.coefficient.mark().removeSuffix(".00") +
+                  "  |  " + tr("Credits", "Crédits", "الرصيد") + " " + it.creditObtained.toInt(),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+            MarkBadge(it.average)
+          }
         }
       }
     }
@@ -248,6 +272,8 @@ fun StatusPage() {
     )
   }
 
+  Debts()
+
   Panel {
     Text(tr("Quitus (clearance)", "Quitus", "تبرئة الذمة (Quitus)"), fontWeight = FontWeight.Bold)
     val state = loaded.discharge
@@ -270,6 +296,50 @@ fun StatusPage() {
           fontWeight = FontWeight.Bold,
         )
       }
+    }
+  }
+}
+
+/** One line for each debt the server reports, built from whatever readable fields it sends. */
+private fun debtLines(body: String, arabic: Boolean): List<String> {
+  if (body.isBlank()) return emptyList()
+  val root = Json.parseToJsonElement(body)
+  val items = if (root is JsonArray) root.toList() else listOf(root)
+  return items.mapNotNull { item ->
+    if (item !is JsonObject) return@mapNotNull (item as? JsonPrimitive)?.contentOrNull
+    val values = item.entries.mapNotNull { (key, value) ->
+      val text = (value as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
+      val name = key.lowercase()
+      val otherLanguage = if (arabic) name.endsWith("fr") else name.endsWith("ar") || name.endsWith("arabe")
+      val useful = listOf("libelle", "annee", "moyenne", "note", "credit", "niveau", "periode").any { it in name }
+      if (useful && !otherLanguage && !name.startsWith("id")) text else null
+    }
+    values.distinct().joinToString(" • ").takeIf { it.isNotBlank() }
+  }
+}
+
+@Composable
+private fun Debts() {
+  val useCase = koinInject<DischargeUseCase>()
+  var result by remember { mutableStateOf<Result<String>?>(null) }
+  LaunchedEffect(Unit) { result = withContext(Dispatchers.IO) { runCatching { useCase.getDebts() } } }
+  val arabic = isArabic()
+  Panel {
+    Text(tr("Academic debts", "Dettes", "الديون"), fontWeight = FontWeight.Bold)
+    val loaded = result
+    if (loaded == null) {
+      LinearProgressIndicator(Modifier.fillMaxWidth())
+      return@Panel
+    }
+    val lines = loaded.mapCatching { debtLines(it, arabic) }
+    val list = lines.getOrNull()
+    when {
+      list == null -> Text(
+        tr("Could not be loaded", "Chargement impossible", "تعذر التحميل") +
+          " (${lines.exceptionOrNull()?.message?.take(60)})",
+      )
+      list.isEmpty() -> Text(tr("No academic debts", "Aucune dette", "لا توجد ديون"))
+      else -> list.forEach { Text("• $it") }
     }
   }
 }
