@@ -107,6 +107,8 @@ import preferences.BasePreferences
 import preferences.preference.collectAsState
 import presentation.BlurBehind
 import presentation.CardType
+import presentation.FlipCard
+import presentation.rememberFlipState
 import presentation.StudentCard
 import presentation.StudentCardDialog
 import utils.PlatformUtils
@@ -467,12 +469,11 @@ private fun MealsPage() {
 @Composable
 private fun ColumnScope.CardTab(data: HomeScreenUIData) {
   val platformUtils = koinInject<PlatformUtils>()
-  var back by rememberSaveable { mutableStateOf(false) }
+  val flip = rememberFlipState()
   var fullScreen by remember { mutableStateOf(false) }
   val card = data.studentCard
 
-  val type = when {
-    !back -> CardType.FRONT
+  val backType = when {
     data.accommodationStateModel != null -> CardType.ACCOMMODATION
     card.isTransportPaid -> CardType.TRANSPORT
     else -> CardType.EMPTY
@@ -481,25 +482,25 @@ private fun ColumnScope.CardTab(data: HomeScreenUIData) {
   BoxWithConstraints(Modifier.fillMaxWidth()) {
     val cardWidth = maxWidth + 32.dp
     val zoom = 1.4f
-    Box(Modifier.fillMaxWidth().height(cardWidth * zoom), contentAlignment = Alignment.Center) {
-      CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        StudentCard(
-          card = card,
-          accommodationState = if (back) data.accommodationStateModel else null,
-          type = type,
-          modifier = Modifier
-            .requiredWidth(cardWidth)
-            .graphicsLayer {
-              rotationZ = -90f
-              scaleX = zoom
-              scaleY = zoom
-            }
-            .clickable { back = !back },
-        )
+    val turned = Modifier
+      .requiredWidth(cardWidth)
+      .graphicsLayer {
+        rotationZ = -90f
+        scaleX = zoom
+        scaleY = zoom
       }
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+      FlipCard(
+        state = flip,
+        modifier = Modifier.fillMaxWidth().height(cardWidth * zoom),
+        front = { StudentCard(card = card, accommodationState = null, type = CardType.FRONT, modifier = turned) },
+        back = {
+          StudentCard(card = card, accommodationState = data.accommodationStateModel, type = backType, modifier = turned)
+        },
+      )
     }
   }
-  Text(tr("Tap the card to turn it", "Touchez la carte pour la retourner", "المس البطاقة لقلبها"), Modifier.align(Alignment.CenterHorizontally))
+  Text(tr("Tap or swipe the card to flip it", "Touchez ou balayez la carte pour la retourner", "المس البطاقة أو اسحبها لقلبها"), Modifier.align(Alignment.CenterHorizontally))
   OutlinedButton(onClick = { fullScreen = true }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
     Text(tr("Full screen", "Plein écran", "ملء الشاشة"))
   }

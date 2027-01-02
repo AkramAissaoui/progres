@@ -2,13 +2,15 @@ package presentation
 
 import androidx.compose.material3.Typography
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,21 +34,15 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
@@ -84,7 +80,6 @@ import progres.composeapp.generated.resources.card_student_empty_dz
 import progres.composeapp.generated.resources.onou
 import utils.Platform
 import utils.PlatformUtils
-import kotlin.math.abs
 
 val scaledFontSize: @Composable (TextUnit) -> TextUnit = {
   val platformUtils = koinInject<PlatformUtils>()
@@ -106,9 +101,8 @@ fun StudentCardDialog(
 ) {
   val cardFrontCaptureController = rememberCaptureController()
   val cardBackCaptureController = rememberCaptureController()
-  val rotationState = remember { Animatable(0f) }
+  val flip = rememberFlipState()
   val scope = rememberCoroutineScope()
-  var showBackSide by remember { mutableStateOf(false) }
   Dialog(
     onDismissRequest = onDismissRequest,
     properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -130,7 +124,7 @@ fun StudentCardDialog(
                 onClick = {
                   scope.launch(Dispatchers.IO) {
                     val bitmap =
-                      (if (showBackSide) cardBackCaptureController else cardFrontCaptureController).captureAsync()
+                      (if (flip.showBack) cardBackCaptureController else cardFrontCaptureController).captureAsync()
                     try {
                       onSave(bitmap.await().toByteArray())
                     } catch (e: Exception) {
@@ -152,7 +146,7 @@ fun StudentCardDialog(
                 onClick = {
                   scope.launch(Dispatchers.IO) {
                     val bitmap =
-                      (if (showBackSide) cardBackCaptureController else cardFrontCaptureController).captureAsync()
+                      (if (flip.showBack) cardBackCaptureController else cardFrontCaptureController).captureAsync()
                     try {
                       onShare(bitmap.await().toByteArray())
                     } catch (e: Exception) {
@@ -183,84 +177,45 @@ fun StudentCardDialog(
             indication = null,
             onClick = onDismissRequest,
           )
-          .pointerInput(Unit) {
-            var originalValue = rotationState.value
-            var startingX = 0f
-            detectHorizontalDragGestures(
-              onDragStart = {
-                startingX = it.x
-                originalValue = rotationState.value
-              },
-              onDragEnd = {
-                scope.launch {
-                  rotationState.animateTo(
-                    if (abs(rotationState.value) !in 90f..270f) {
-                      if (rotationState.value < 90) 0f else 360f
-                    } else {
-                      if (rotationState.value < 90) -180f else 180f
-                    },
-                  )
-                  showBackSide = abs(rotationState.targetValue) in 90f..270f
-                }
-              },
-            ) { change, _ ->
-              scope.launch { rotationState.animateTo(originalValue + ((change.position.x - startingX) * .5f)) }
-              scope.launch {
-                showBackSide = abs(rotationState.targetValue) in 90f..270f
-                if (abs(rotationState.targetValue) >= 360f) {
-                  rotationState.snapTo(0f)
-                  originalValue = rotationState.value
-                  startingX = change.position.x
-                } else if (rotationState.targetValue <= -180f) {
-                  rotationState.snapTo(180f)
-                  originalValue = rotationState.value
-                  startingX = change.position.x
-                }
-                showBackSide = abs(rotationState.value) in 90f..270f
-              }
-            }
-          },
+          .swipeToFlip(flip),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
       ) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-          Box(
-            modifier = Modifier
-              .scale(1.5f)
-              .rotate(-90f)
-              .clickable(
-                onClick = {},
-                indication = null,
-                interactionSource = remember { MutableInteractionSource() }
-              ),
-          ) {
-            StudentCard(
-              card = card,
-              accommodationState = null,
-              type = CardType.FRONT,
-              modifier = Modifier.graphicsLayer {
-                alpha = if (showBackSide) 0f else 1f
-                rotationX = -rotationState.value
-                cameraDistance = 18 * density
+          // Sized to the card as it appears once turned and enlarged, so taps around it still close the view.
+          BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            val cardWidth = maxWidth
+            val zoom = 1.5f
+            val turned = Modifier
+              .requiredWidth(cardWidth)
+              .graphicsLayer {
+                rotationZ = -90f
+                scaleX = zoom
+                scaleY = zoom
               }
-                .capturable(cardFrontCaptureController),
-            )
-            StudentCard(
-              card = card,
-              accommodationState = accommodationState,
-              type = when {
-                accommodationState != null -> CardType.ACCOMMODATION
-                card.isTransportPaid -> CardType.TRANSPORT
-                else -> CardType.EMPTY
+            FlipCard(
+              state = flip,
+              modifier = Modifier.width(cardWidth * (zoom / 1.7f)).height(cardWidth * zoom),
+              front = {
+                StudentCard(
+                  card = card,
+                  accommodationState = null,
+                  type = CardType.FRONT,
+                  modifier = turned.capturable(cardFrontCaptureController),
+                )
               },
-              modifier = Modifier.graphicsLayer {
-                alpha = if (showBackSide) 1f else 0f
-                rotationX = -rotationState.value
-                rotationZ = 180f
-                rotationY = 180f
-                cameraDistance = 18 * density
-              }
-                .capturable(cardBackCaptureController),
+              back = {
+                StudentCard(
+                  card = card,
+                  accommodationState = accommodationState,
+                  type = when {
+                    accommodationState != null -> CardType.ACCOMMODATION
+                    card.isTransportPaid -> CardType.TRANSPORT
+                    else -> CardType.EMPTY
+                  },
+                  modifier = turned.capturable(cardBackCaptureController),
+                )
+              },
             )
           }
         }
