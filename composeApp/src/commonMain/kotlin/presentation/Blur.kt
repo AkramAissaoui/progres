@@ -21,25 +21,31 @@ private class Overlay(val amount: () -> Float)
 
 private val overlays = mutableStateListOf<Overlay>()
 
-/**
- * Put next to a sheet or dialog: the screens behind it blur in while it is shown.
- * With a [sheet], the blur follows the finger as the sheet is dragged down.
- */
+/** Put next to a dialog: the screens behind it blur in while it is shown. */
+@Composable
+fun BlurBehind() = BlurOverlay(null)
+
+/** The same for a sheet, where the blur also follows the finger as the sheet is dragged down. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BlurBehind(sheet: SheetState? = null) {
+fun BlurBehind(sheet: SheetState) = BlurOverlay { sheet.requireOffset() }
+
+/** [offset] is how far down the panel currently is, for those that can be dragged. */
+@Composable
+private fun BlurOverlay(offset: (() -> Float)?) {
   val appear = remember { Animatable(0f) }
   LaunchedEffect(Unit) { appear.animateTo(1f, tween(320)) }
   val height = LocalWindowInfo.current.containerSize.height
-  DisposableEffect(sheet, height) {
+  DisposableEffect(height) {
     var highest = Float.MAX_VALUE
     val overlay = Overlay {
-      val offset = sheet?.let { runCatching { it.requireOffset() }.getOrNull() }
-      val shown = if (offset == null || height <= 0) {
+      // not measured yet counts as fully shown
+      val current = offset?.let { runCatching(it).getOrNull() }
+      val shown = if (current == null || height <= 0) {
         1f
       } else {
-        highest = minOf(highest, offset)
-        ((height - offset) / (height - highest).coerceAtLeast(1f)).coerceIn(0f, 1f)
+        highest = minOf(highest, current)
+        ((height - current) / (height - highest).coerceAtLeast(1f)).coerceIn(0f, 1f)
       }
       appear.value * shown
     }
