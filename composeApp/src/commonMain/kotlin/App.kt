@@ -35,6 +35,7 @@ import dev.jordond.connectivity.Connectivity
 import dev.jordond.connectivity.HttpConnectivityOptions
 import dev.jordond.connectivity.compose.rememberConnectivityState
 import mehiz.abdallah.progres.i18n.MR
+import mehiz.abdallah.progres.domain.UserAuthUseCase
 import org.koin.compose.koinInject
 import org.koin.core.context.loadKoinModules
 import org.koin.dsl.module

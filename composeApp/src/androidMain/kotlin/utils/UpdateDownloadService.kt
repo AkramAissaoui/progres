@@ -33,11 +33,11 @@ import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import kotlin.concurrent.thread
 
 private const val MAX_REDIRECTS = 6
 private val REDIRECTS = setOf(301, 302, 303, 307, 308)
 private val DOWNLOAD_HOSTS = setOf("github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com")
-import kotlin.concurrent.thread
 
 /**
  * Downloads the new APK as a foreground service, so it keeps going when the app is closed or in the
